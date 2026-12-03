@@ -49,7 +49,18 @@ curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot -Setup
 ```
 
-`-Setup`（bash 用 `--setup`）會順便建 Python 環境；也可以之後到安裝資料夾跑 `setup.ps1`／`setup.sh`。重跑安裝就是更新，已建好的 `.venv` 會保留。
+`-Setup`（bash 用 `--setup`）會順便建 Python 環境；也可以之後到安裝資料夾跑 `setup.ps1`／`setup.sh`。已建好的 `.venv` 在重裝、更新時都會保留。
+
+**更新**：自動找出所有已安裝的位置，比對版本，舊的才更新；`requirements.txt` 有變會順便更新 `.venv` 的套件。
+
+```powershell
+irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/update.ps1 | iex
+```
+```bash
+curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/update.sh | bash
+```
+
+只想看版本加 `-Check`（bash 用 `--check`）；也可以在安裝資料夾裡直接跑 `update.ps1`／`update.sh`，或跟 AI 說「更新影片製作 skill」。
 也可以用 [skills CLI](https://github.com/vercel-labs/skills)：`npx skills add alexchen9419/ai-video-playbook`。
 不支援 skill 的 AI（網頁版 ChatGPT、Gemini 等）：把 [SKILL.md](SKILL.md) 全文貼進對話，並讓它能執行 `工具/` 的腳本。
 

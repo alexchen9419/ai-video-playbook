@@ -4,7 +4,7 @@ description: End-to-end AI video production (directing → generation → post-p
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -25,6 +25,8 @@ cd "$SKILL" && bash setup.sh                                          # macOS / 
 
 建立 `$SKILL/.venv`、安裝套件與 Chromium，最後跑 `check_env.py`（全部 PASS 才繼續）。之後執行工具一律用這個 Python：
 Windows `$SKILL/.venv/Scripts/python.exe`，macOS/Linux `$SKILL/.venv/bin/python`（下文寫作 `PY`）。
+**更新這個 skill**：使用者說「更新 skill」或回報的問題在新版已修好時，執行 `powershell -ExecutionPolicy Bypass -File $SKILL/update.ps1`（macOS/Linux：`bash "$SKILL/update.sh"`）；加 `-Check`／`--check` 只看版本。它會更新所有已安裝的位置並保留 `.venv`，更新完請使用者重開 AI 工具。
+
 非 Windows 系統要改 `project.json` 的 `subtitle.font_file` 與動畫 HTML 的 `@font-face` 成本機的繁中字型。
 
 ## 1. 開新專案

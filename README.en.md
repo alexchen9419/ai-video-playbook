@@ -43,7 +43,18 @@ By default it installs into `~/.claude/skills/` (Claude Code) and `~/.agents/ski
 curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target gemini,copilot --setup
 ```
 
-`-Setup` / `--setup` also builds the Python environment (or run `setup.ps1` / `setup.sh` in the installed folder later). Re-running the installer updates the skill and keeps an existing `.venv`.
+`-Setup` / `--setup` also builds the Python environment (or run `setup.ps1` / `setup.sh` in the installed folder later). An existing `.venv` is kept on reinstall and update.
+
+**Update**: finds every installed copy, compares versions, and updates only outdated ones (re-running pip if `requirements.txt` changed).
+
+```powershell
+irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/update.ps1 | iex
+```
+```bash
+curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/update.sh | bash
+```
+
+Add `-Check` (`--check` in bash) to only list versions, or run `update.ps1` / `update.sh` inside the installed folder.
 With the [skills CLI](https://github.com/vercel-labs/skills): `npx skills add alexchen9419/ai-video-playbook`.
 Agents without skill support (ChatGPT web, Gemini web…): paste [SKILL.md](SKILL.md) into the chat and let it run the scripts in `工具/`.
 

@@ -61,7 +61,7 @@ done
 if [ ${#INSTALLED[@]} -gt 0 ]; then
   if [ "$SETUP" = 1 ]; then
     (cd "${INSTALLED[0]}" && bash setup.sh)
-  else
+  elif [ ! -d "${INSTALLED[0]}/.venv" ]; then
     echo; echo "下一步：建環境（只要一次）"; echo "  cd \"${INSTALLED[0]}\" && bash setup.sh"
   fi
 fi

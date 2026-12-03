@@ -59,7 +59,7 @@ if ($Setup -and $Installed.Count -gt 0) {
   Push-Location $Installed[0]
   try { & powershell -ExecutionPolicy Bypass -File setup.ps1 } finally { Pop-Location }
   Write-Host "Python environment: $($Installed[0])\.venv (run setup.ps1 in other targets if you use them)."
-} elseif ($Installed.Count -gt 0) {
+} elseif ($Installed.Count -gt 0 -and -not (Test-Path (Join-Path $Installed[0] ".venv"))) {
   Write-Host ""
   Write-Host "Next: build the environment once:"
   Write-Host "  cd `"$($Installed[0])`"; powershell -ExecutionPolicy Bypass -File setup.ps1"
