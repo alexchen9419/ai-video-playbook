@@ -1,4 +1,4 @@
-﻿# Install ai-video-playbook as an Agent Skill (Windows PowerShell).
+# Install ai-video-playbook as an Agent Skill (Windows PowerShell).
 # This file is ASCII-only on purpose: `irm | iex` in Windows PowerShell 5.1 mis-decodes UTF-8.
 #
 # From GitHub (default targets: Claude Code + the shared ~/.agents/skills):
