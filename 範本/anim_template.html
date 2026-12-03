@@ -53,7 +53,7 @@ const SCENES={
     }
   },
 };
-const sc=SCENES[SCENE]; sc.build();
+const sc=SCENES[SCENE]||SCENES.demo; sc.build();   // 還沒寫的場景先用 demo 版面，方便新專案直接預覽
 window.setT=t=>sc.draw(t);
 setT(0);
 </script></body></html>

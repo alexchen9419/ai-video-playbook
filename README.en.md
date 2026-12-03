@@ -16,12 +16,38 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 | `03_後製.md` | 03 Post-production: code animation, narration timing, voice replacement, screen compositing, subtitles |
 | `04_輸出與驗收.md` | 04 Output and acceptance: assembly, encoding, automatic QA, listening checklist, delivery |
 | `05_純動畫路線.md` | 05 Animation-only route (no Flow): TTS or self-recorded narration, title cards instead of on-camera presenter |
-| `工具/` | Tools: `make_anim.py`, `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
+| `工具/` | Tools: `new_project.py`, `make_anim.py`, `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
 | `範本/` | Templates: script (`腳本範本.md`), storyboard (`分鏡表範本.md`), `project_範本.json`, `anim_template.html` |
 | `範例/UVa10327/` | Full example with Flow presenter shots (assets included, rebuilds the finished video) |
 | `範例/純動畫_UVa10327/` | Same topic, animation-only (no Flow, TTS narration) |
 | `docs/overall-pipeline.*`, `docs/總流程.*` | Overall pipeline diagram in English / Chinese (SVG, interactive HTML, Archify source JSON) |
 | `腳本.md` / `分鏡表.pdf` / `語音/` / `影片/` / `動畫/` / `成品/` | script / storyboard / narration audio / video clips / animation / final output |
+
+## Install as an AI skill (works with any agent)
+
+This repo is itself an [Agent Skill](https://agentskills.io) — see the root [SKILL.md](SKILL.md). Once installed, ask your agent to "make an explainer video" and it follows this playbook.
+
+```powershell
+irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
+```
+```bash
+curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash
+```
+
+By default it installs into `~/.claude/skills/` (Claude Code) and `~/.agents/skills/` (the shared location read by Codex, Cursor, OpenCode, Zed and others). Other targets: `gemini` (`~/.gemini/skills`), `copilot` (`~/.copilot/skills`), `cursor` (`~/.cursor/skills`), `opencode` (`~/.config/opencode/skills`), `all`, or any folder path:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot -Setup
+```
+```bash
+curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target gemini,copilot --setup
+```
+
+`-Setup` / `--setup` also builds the Python environment (or run `setup.ps1` / `setup.sh` in the installed folder later). Re-running the installer updates the skill and keeps an existing `.venv`.
+With the [skills CLI](https://github.com/vercel-labs/skills): `npx skills add alexchen9419/ai-video-playbook`.
+Agents without skill support (ChatGPT web, Gemini web…): paste [SKILL.md](SKILL.md) into the chat and let it run the scripts in `工具/`.
+
+Start a project: `python <skill folder>/工具/new_project.py <project folder> --name "Title" [--anim-only]`.
 
 ## Quick start
 

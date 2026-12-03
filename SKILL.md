@@ -1,0 +1,95 @@
+---
+name: ai-video-playbook
+description: End-to-end AI video production (directing → generation → post-production → output) for explainer, tutorial, demo and short-drama videos, in Traditional Chinese or any language. Covers script and storyboard (分鏡表 PDF), live-action shots with Google Flow, or a no-Flow route of code-generated HTML animation plus TTS narration; narration-timed animation, subtitle burn-in, loudness normalization and automated QA. Use when the user wants to make, plan, storyboard, assemble, subtitle or check a video (做影片、講解片、解題影片、展示影片、情境劇、分鏡表、旁白、配音、字幕、純動畫影片、Google Flow).
+license: MIT
+compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
+metadata:
+  version: "1.1.0"
+  repository: https://github.com/alexchen9419/ai-video-playbook
+---
+
+# AI 影片製作手冊（Skill 版）
+
+這個 skill 讓任何能執行指令的 AI 代理，從一句需求做到一支可交付的影片：腳本 → 分鏡表 → 素材（Flow 真人鏡頭或程式動畫）→ 旁白 → 組裝＋字幕 → 自動驗收 → 人工試聽清單。
+
+以下 `$SKILL` 代表這個 SKILL.md 所在的資料夾（例如 `~/.claude/skills/ai-video-playbook`）。所有工具都吃一個 `project.json`，路徑一律相對於 `project.json`，所以**使用者的專案放在使用者自己的資料夾，不要放進 `$SKILL`**。
+
+## 0. 第一次使用：環境
+
+```powershell
+cd $SKILL ; powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows
+```
+```bash
+cd "$SKILL" && bash setup.sh                                          # macOS / Linux
+```
+
+建立 `$SKILL/.venv`、安裝套件與 Chromium，最後跑 `check_env.py`（全部 PASS 才繼續）。之後執行工具一律用這個 Python：
+Windows `$SKILL/.venv/Scripts/python.exe`，macOS/Linux `$SKILL/.venv/bin/python`（下文寫作 `PY`）。
+非 Windows 系統要改 `project.json` 的 `subtitle.font_file` 與動畫 HTML 的 `@font-face` 成本機的繁中字型。
+
+## 1. 開新專案
+
+```bash
+PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱"            # Flow＋動畫混合
+PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-only # 純動畫（不用 Flow）
+```
+
+產生 `腳本.md`、`project.json`、`動畫/anim.html`、`影片/`、`語音/`、`舊版/`。
+
+**先問使用者再動手**（一次問完）：用途與觀眾、片長、要不要用 Google Flow（要花點數）還是純動畫、旁白來源（自己錄／TTS／Flow 語音）、必須出現的內容。
+
+## 2. 製作流程
+
+| 階段 | 做什麼 | 細節在 |
+| --- | --- | --- |
+| 導演 | 寫 `腳本.md`：分段、每句旁白、角色外型；把每段寫進 `project.json` 的 `segments`（含 `board` 分鏡欄位）；`PY $SKILL/工具/storyboard.py project.json` 出 `分鏡表.pdf` 給使用者確認 | [01_導演.md](01_導演.md) |
+| 生成（選用） | Google Flow：先生關鍵影格、確認後才轉影片；每鏡 ≤ 8 秒、一鏡一人說話；**每支影片都要使用者核准** | [02_生成_Flow.md](02_生成_Flow.md) |
+| 旁白 | `PY $SKILL/工具/tts.py project.json`（edge-tts，台灣華語），或使用者錄音放到 `lines[].wav`；唸錯的字用 `say` 欄位修正 | [05_純動畫路線.md](05_純動畫路線.md) |
+| 動畫 | 改 `動畫/anim.html`（每段一個 scene）；`PREVIEW=1,5 PY $SKILL/工具/make_anim.py project.json <id>` 看構圖，再跑全部 | [03_後製.md](03_後製.md) |
+| 組裝 | `PY $SKILL/工具/assemble.py project.json` → `成品/<名稱>_字幕.mp4`、`_無字幕.mp4`、`.srt` | [04_輸出與驗收.md](04_輸出與驗收.md) |
+| 驗收 | `PY $SKILL/工具/qa.py project.json`：片長、響度、超過 2 秒靜音、黑畫面、字幕；輸出縮圖總覽 | [04_輸出與驗收.md](04_輸出與驗收.md) |
+
+純動畫路線就是跳過「生成」：所有段落 `type: "anim"`（講者鏡頭改成動畫字卡）。之後要換成 Flow 影片，只要把該段改成 `type: "video"` 並填 `src`。
+
+### project.json 段落類型
+
+- `video`：Flow 或實拍影片，`src` 必填；`text` 是字幕；可用 `dub`／`dub_delay` 換配音、`speech` 指定說話區間。
+- `anim`：`lines[]`（每句 `wav`＋`text`，可加 `say`）；片長由旁白 WAV 長度＋`lead`／`gap`／`tail` 決定；`scene` 指定 HTML 裡的場景。也可用 `renderer: "command"` 交給自己的程式產生。
+- `clip`：現成影片（字卡、片尾），字幕用 `lines[].at` 指定時間。
+
+完整欄位看 [範本/project_範本.json](範本/project_範本.json)；可直接重建的完整範例：[範例/UVa10327/](範例/UVa10327/)（Flow＋動畫）、[範例/純動畫_UVa10327/](範例/純動畫_UVa10327/)。
+
+### 動畫 HTML 合約（不可改）
+
+1. 網址參數 `?scene=<段id>&cues=[[開始秒,結束秒],...]`，第 k 組是第 k 句旁白的說話區間。
+2. `window.setT(t)` 是純函式：同一個 t 永遠畫同一張圖。不能用 setTimeout、CSS transition/animation、Date.now()、未設種子的亂數。
+3. 1280×720、背景不透明、字型用本機檔案。
+4. 重點在旁白講到它的那一刻出現或反白（用 cues 對時，不要寫死秒數）。
+
+## 3. 硬規則
+
+1. **AI 影片模型只負責「人」**。文字、數字、程式碼、圖表、App 畫面、字卡、字幕全部用程式產生後製上去；Flow 提示一律加「不要字幕、不要 logo、螢幕只發光不顯示文字」。
+2. **時間由聲音決定**：先有旁白 WAV，再排動畫和字幕，不要反過來。
+3. **花錢、花點數、對外發送之前先問使用者**。Flow 每支影片都按「核准」，不按「一律核准」。帳號密碼不寫進檔案，登入由使用者自己做。
+4. **一次只重做壞掉的那一段**（`make_anim.py project.json a2`），不要整片重生；被取代的檔案移到 `舊版/`。
+5. **不謊報驗收**：`qa.py` PASS 不等於好看好聽。沒有人工試聽過的段落，在 `腳本.md` 的製作紀錄寫「尚未試聽」，交付時明講。
+6. 每完成一個階段就更新 `腳本.md` 的製作紀錄（來源檔、點數、未確認事項），讓下一個代理能接手。
+
+## 4. 交付前的品質標準
+
+畫面：角色外型與場景連戲、道具在對的手、沒有糊字。聲音：台詞一字不差、台灣讀音、同角色同聲音、約 −16 LUFS／真峰值 ≤ −1 dBFS。字幕：與說話同步 < 0.3 秒、每行 ≤ 22 字、≤ 9 字/秒、不蓋重點。節奏：沒有超過 2 秒的意外靜音或黑畫面。內容：每個結論正確（程式真的跑過）、腳本每一鏡都在成品裡。
+
+交付時回報：成品路徑、片長、QA 結果、花了多少點、哪些段落尚未人工試聽，並請使用者逐句試聽（清單見 [04_輸出與驗收.md](04_輸出與驗收.md)）。
+
+## 5. 常見問題
+
+| 症狀 | 處理 |
+| --- | --- |
+| Windows 主控台印中文報 UnicodeEncodeError | 設 `PYTHONIOENCODING=utf-8`，或用 PowerShell 7 / Windows Terminal |
+| 段落之間超過 2 秒靜音 | 縮小該段 `lead`／`tail`；TTS 檔頭尾靜音 `tts.py` 已自動修剪 |
+| 動畫重點與旁白不同步 | 檢查 HTML 是否用了 CSS 動畫或寫死秒數；改用 `S(k).s` 的 cues |
+| Flow 生成被政策擋 | 改台詞措辭（避開「帳號、密碼、預設」等字），或改無對白版、台詞後製配音；失敗不扣點 |
+| 手機／筆電畫面要貼進 Flow 影片 | `工具/合成/track2.py`（追蹤貼合）、`insert.py`（全螢幕插入），見 03 |
+| OpenCV 讀不到中文路徑 | 用 `np.fromfile`＋`cv2.imdecode` |
+
+其他沒寫到的情況，依「品質標準」自行判斷，並記錄在專案的製作紀錄裡。

@@ -18,9 +18,42 @@
 | 5 | [04_輸出與驗收.md](04_輸出與驗收.md) | 組裝、編碼規格、自動驗收、人工試聽清單、交付 |
 | 6 | [05_純動畫路線.md](05_純動畫路線.md) | **不用 Flow**：全片程式動畫＋TTS／自己錄音，字卡取代真人出鏡 |
 | 範本 | [範本/](範本/) | 腳本範本、分鏡表範本、project.json 範本、動畫 HTML 範本 |
-| 工具 | [工具/](工具/) | `make_anim.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
+| 工具 | [工具/](工具/) | `new_project.py`、`make_anim.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
 | 範例 | [範例/UVa10327/](範例/UVa10327/) | 完整專案（腳本、旁白、講師影片、動畫 HTML、project.json），可直接重建成品 |
 | 範例 | [範例/純動畫_UVa10327/](範例/純動畫_UVa10327/) | 同一題的純動畫版（不用 Flow，TTS 旁白） |
+
+## 安裝成 AI Skill（任何 AI 都能用）
+
+這個 repo 本身就是一個 [Agent Skill](https://agentskills.io)（根目錄的 [SKILL.md](SKILL.md)）。裝好之後，跟 AI 說「幫我做一支講解影片」，它就會照這份手冊做。
+
+```powershell
+irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
+```
+```bash
+curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash
+```
+
+預設裝到 `~/.claude/skills/`（Claude Code）與 `~/.agents/skills/`（Codex、Cursor、OpenCode、Zed 等共用的位置）。要指定其他 AI：
+
+| AI 工具 | 參數 | 安裝位置 |
+| --- | --- | --- |
+| Claude Code | `claude` | `~/.claude/skills/ai-video-playbook` |
+| Codex、Cursor、OpenCode、Zed 等 | `agents` | `~/.agents/skills/ai-video-playbook` |
+| Gemini CLI | `gemini` | `~/.gemini/skills/ai-video-playbook` |
+| GitHub Copilot | `copilot` | `~/.copilot/skills/ai-video-playbook` |
+| Cursor（專用位置） | `cursor` | `~/.cursor/skills/ai-video-playbook` |
+| OpenCode（專用位置） | `opencode` | `~/.config/opencode/skills/ai-video-playbook` |
+| 全部 | `all` | 以上全部 |
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot -Setup
+```
+
+`-Setup`（bash 用 `--setup`）會順便建 Python 環境；也可以之後到安裝資料夾跑 `setup.ps1`／`setup.sh`。重跑安裝就是更新，已建好的 `.venv` 會保留。
+也可以用 [skills CLI](https://github.com/vercel-labs/skills)：`npx skills add alexchen9419/ai-video-playbook`。
+不支援 skill 的 AI（網頁版 ChatGPT、Gemini 等）：把 [SKILL.md](SKILL.md) 全文貼進對話，並讓它能執行 `工具/` 的腳本。
+
+開新專案：`python <skill 資料夾>/工具/new_project.py <專案資料夾> --name 影片名稱 [--anim-only]`。
 
 ## 快速開始（clone 之後）
 
