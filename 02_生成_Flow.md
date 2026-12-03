@@ -36,7 +36,15 @@
 
 - 讀頁面優先用文字／DOM（取得頁面文字、找元素），截圖在 Flow 頁面常逾時。
 - 在文字框輸入：用原生 value setter 設值，再發出 `input` 與 `change` 事件；不要用 Ctrl+A 清欄位（可能多打出一個 a）。
-- **下載影片、音檔不要用瀏覽器本身的下載**（點下載鈕、開檔案網址），每次都會彈出儲存對話框。改用 JS 讀出 `<video>`／`<audio>` 的 `src`（或 `currentSrc`），再在終端機 `curl -L -o <檔名> "<網址>"`；Flow 的媒體是 `storage.googleapis.com` 的簽章網址，不需要 cookie。`src` 是 `blob:`／`data:` 時，在頁面裡 `fetch(src)` → `arrayBuffer` → base64 傳回（大檔分段），再在本機解碼存檔。
+- **下載影片、音檔會彈出存檔對話框的問題**：Flow 的下載與語音試聽都是 `blob:` 網址，curl 抓不到；Claude 桌面版的內建瀏覽器每次下載都會彈出存檔對話框，而且會擋掉頁面連到本機（`127.0.0.1`）的請求。做法：
+  1. **用 Chrome 操作 Flow**（Claude in Chrome 之類的擴充功能）。Chrome 預設「不詢問存檔位置」，下載直接進「下載」資料夾。
+  2. 最穩：先在終端機開 `python 工具/receive.py <專案>/影片`（會印出 token），再在頁面用 JS 把檔案直接存進專案資料夾、順便命名：
+     ```js
+     const b = await fetch(document.querySelector('video').currentSrc).then(r => r.blob());   // 語音用 'audio'
+     await fetch('http://127.0.0.1:8765/save?name=1-1.mp4&token=<token>', {method: 'POST', body: b});
+     ```
+     不想開接收工具時，也可以在頁面建 `<a download="1-1.mp4">` 點下去，再從「下載」資料夾搬過來。
+  3. 不要把檔案轉成 base64 經由 AI 的工具輸出傳回：幾 MB 的影片會吃掉大量上下文。
 - 長時間的操作（等生成、等下載）寫成背景非同步函式，把結果存到 `window.__res` 之類的全域變數，再回頭讀，避免單次呼叫逾時。
 - 按鈕圖示顯示 `autorenew` 代表失敗，再按一次重試。
 - 登入由使用者自己完成；代理不輸入密碼。
@@ -100,7 +108,7 @@ A <年齡>-year-old <woman/man> who grew up in Taipei, speaking everyday Mandari
 
 1. 角色頁 → 語音 → 選取語音視窗裡選**底聲**（不是已儲存的語音；已存語音的試聽只會重播建立時的範例）。
 2. 「對話範例」填台詞，「自訂風格」填角色風格＋這句的語氣。
-3. 按「試聽」，等生成完再按一次播放，從頁面的 `<audio>` 元素取得 `src`，用 curl 或頁面內 fetch 下載（不要用瀏覽器下載，見上方「用瀏覽器自動化操作 Flow 時」）。
+3. 按「試聽」，等生成完再按一次播放，從頁面的 `<audio>` 元素取得 `src`，用 `receive.py` 存檔（見上方「用瀏覽器自動化操作 Flow 時」）。
 4. 不要按「儲存新聲音」。
 5. 存成 `語音/<角色>_<段>.wav`。每句至少聽一遍；唸錯就再按一次試聽（每次結果不同）。
 6. 換角色聲音要在角色頁直接換；只在提示裡寫語音名稱不一定生效。
