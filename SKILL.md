@@ -4,7 +4,7 @@ description: End-to-end AI video production (directing → generation → post-p
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -15,6 +15,8 @@ metadata:
 以下 `$SKILL` 代表這個 SKILL.md 所在的資料夾（例如 `~/.claude/skills/ai-video-playbook`）。所有工具都吃一個 `project.json`，路徑一律相對於 `project.json`，所以**使用者的專案放在使用者自己的資料夾，不要放進 `$SKILL`**。
 
 ## 0. 第一次使用：環境
+
+用 `install.ps1`／`install.sh` 安裝時已自動建好環境。`$SKILL/.venv` 不存在（例如手動複製或用 `-NoSetup` 安裝）才需要執行：
 
 ```powershell
 cd $SKILL ; powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows

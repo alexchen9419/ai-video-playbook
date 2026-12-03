@@ -25,7 +25,7 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 
 ## Install as an AI skill (works with any agent)
 
-This repo is itself an [Agent Skill](https://agentskills.io) — see the root [SKILL.md](SKILL.md). Once installed, ask your agent to "make an explainer video" and it follows this playbook.
+This repo is itself an [Agent Skill](https://agentskills.io) — see the root [SKILL.md](SKILL.md). One command copies the files and builds the Python environment (packages + Chromium, about 3 minutes the first time; installs Python with winget if missing). Then ask your agent to "make an explainer video" and it follows this playbook.
 
 ```powershell
 irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
@@ -37,13 +37,13 @@ curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main
 By default it installs into `~/.claude/skills/` (Claude Code) and `~/.agents/skills/` (the shared location read by Codex, Cursor, OpenCode, Zed and others). Other targets: `gemini` (`~/.gemini/skills`), `copilot` (`~/.copilot/skills`), `cursor` (`~/.cursor/skills`), `opencode` (`~/.config/opencode/skills`), `all`, or any folder path:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot -Setup
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot
 ```
 ```bash
-curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target gemini,copilot --setup
+curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target gemini,copilot
 ```
 
-`-Setup` / `--setup` also builds the Python environment (or run `setup.ps1` / `setup.sh` in the installed folder later). An existing `.venv` is kept on reinstall and update.
+Every target without a `.venv` gets the environment built automatically; add `-NoSetup` / `--no-setup` to only copy files. An existing `.venv` is kept on reinstall and update.
 
 **Update**: finds every installed copy, compares versions, and updates only outdated ones (re-running pip if `requirements.txt` changed).
 

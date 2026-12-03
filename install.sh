@@ -3,8 +3,9 @@
 #
 # 從 GitHub 直接裝（預設裝到 Claude Code 與通用的 ~/.agents/skills）：
 #   curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash
-# 指定目標／順便建環境：
-#   curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target claude,cursor --setup
+# 會順便在每個還沒有 .venv 的安裝位置建好 Python 環境（套件＋Chromium）；只想複製檔案加 --no-setup。
+# 指定目標：
+#   curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target claude,cursor
 # 在 clone 下來的 repo 裡：
 #   bash install.sh --target all
 #
@@ -12,11 +13,12 @@
 set -euo pipefail
 NAME=ai-video-playbook
 REPO=https://github.com/alexchen9419/ai-video-playbook.git
-TARGETS="claude,agents"; SETUP=0
+TARGETS="claude,agents"; SETUP=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --target|-t) TARGETS="$2"; shift 2 ;;
-    --setup) SETUP=1; shift ;;
+    --setup) SETUP=1; shift ;;   # 舊參數，現在預設就會建環境
+    --no-setup) SETUP=0; shift ;;
     --repo) REPO="$2"; shift 2 ;;
     -h|--help) sed -n 2,11p "$0"; exit 0 ;;
     *) echo "未知參數：$1"; exit 1 ;;
@@ -58,11 +60,20 @@ for t in "${LIST[@]}"; do
 done
 [ -n "$TMP" ] && rm -rf "$TMP"
 
-if [ ${#INSTALLED[@]} -gt 0 ]; then
-  if [ "$SETUP" = 1 ]; then
-    (cd "${INSTALLED[0]}" && bash setup.sh)
-  elif [ ! -d "${INSTALLED[0]}/.venv" ]; then
-    echo; echo "下一步：建環境（只要一次）"; echo "  cd \"${INSTALLED[0]}\" && bash setup.sh"
+if [ ${#INSTALLED[@]} -gt 0 ] && [ "$SETUP" = 1 ]; then
+  PYOK=0
+  for c in python3 python; do
+    if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then PYOK=1; break; fi
+  done
+  if [ "$PYOK" = 0 ]; then
+    echo "找不到 Python 3.10 以上，請先安裝（macOS：brew install python；Ubuntu：sudo apt install python3 python3-venv），再重跑這個指令。"; exit 1
   fi
+  for d in "${INSTALLED[@]}"; do
+    if [ -x "$d/.venv/bin/python" ] || [ -x "$d/.venv/Scripts/python.exe" ]; then echo "環境已建好：$d/.venv"; continue; fi
+    echo; echo "在 $d 建 Python 環境（第一次要幾分鐘）…"
+    (cd "$d" && bash setup.sh)
+  done
+elif [ ${#INSTALLED[@]} -gt 0 ]; then
+  echo "略過建環境（--no-setup）；之後到安裝資料夾執行 bash setup.sh。"
 fi
-echo "重新開啟 AI 工具後，說「幫我做一支講解影片」之類的需求就會用到這個 skill。"
+echo; echo "完成。重新開啟 AI 工具後，說「幫我做一支講解影片」之類的需求就會用到這個 skill。"

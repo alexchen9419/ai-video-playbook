@@ -24,7 +24,7 @@
 
 ## 安裝成 AI Skill（任何 AI 都能用）
 
-這個 repo 本身就是一個 [Agent Skill](https://agentskills.io)（根目錄的 [SKILL.md](SKILL.md)）。裝好之後，跟 AI 說「幫我做一支講解影片」，它就會照這份手冊做。
+這個 repo 本身就是一個 [Agent Skill](https://agentskills.io)（根目錄的 [SKILL.md](SKILL.md)）。一行指令裝好：複製檔案、建 Python 環境（套件＋Chromium，第一次約 3 分鐘；沒有 Python 會先用 winget 裝），裝完跟 AI 說「幫我做一支講解影片」，它就會照這份手冊做。
 
 ```powershell
 irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
@@ -46,10 +46,10 @@ curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main
 | 全部 | `all` | 以上全部 |
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot -Setup
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target gemini,copilot
 ```
 
-`-Setup`（bash 用 `--setup`）會順便建 Python 環境；也可以之後到安裝資料夾跑 `setup.ps1`／`setup.sh`。已建好的 `.venv` 在重裝、更新時都會保留。
+每個還沒有 `.venv` 的安裝位置都會自動建好環境；只想複製檔案加 `-NoSetup`（bash 用 `--no-setup`）。已建好的 `.venv` 在重裝、更新時都會保留。
 
 **更新**：自動找出所有已安裝的位置，比對版本，舊的才更新；`requirements.txt` 有變會順便更新 `.venv` 的套件。
 
