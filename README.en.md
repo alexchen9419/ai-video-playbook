@@ -17,10 +17,12 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 | `04_輸出與驗收.md` | 04 Output and acceptance: assembly, encoding, automatic QA, listening checklist, delivery |
 | `05_純動畫路線.md` | 05 Animation-only route (no Flow): TTS or self-recorded narration, title cards instead of on-camera presenter |
 | `06_科普影片.md` | 06 Science explainers ("why…" videos): a normal version that teaches the mechanism and an abstract version (few words, one visual metaphor); fact-checking and computed (not hand-placed) visuals |
-| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `make_anim.py`, `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
+| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `build_anim.py` (template + `範本/lib/*.js` libraries + your scenes → anim.html), `make_anim.py`, `sfx.py` (synthesized sound effects mixed per segment), `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
 | `範本/` | Templates: script (`腳本範本.md`), storyboard (`分鏡表範本.md`), `project_範本.json`, `anim_template.html` |
 | `範例/UVa10327/` | Full example with Flow presenter shots (assets included, rebuilds the finished video) |
 | `範例/純動畫_UVa10327/` | Same topic, animation-only (no Flow, TTS narration) |
+| `07_火柴人動畫.md` | 07 Stick-figure animation: IK-planted walk/run/jump, falls, two-person interaction, facial expressions, synthesized sound effects |
+| `範例/火柴人_趕公車/` | Stick-figure short "Catching the bus": 9 shots testing walk, run, jump, fall, high five and boarding a bus, with sound effects |
 | `範例/科普_彩虹/` | Science explainer "Why are there rainbows?" in a normal and an abstract version; light rays traced with Snell's law |
 | `docs/overall-pipeline.*`, `docs/總流程.*` | Overall pipeline diagram in English / Chinese (SVG, interactive HTML, Archify source JSON) |
 | `腳本.md` / `分鏡表.pdf` / `語音/` / `影片/` / `動畫/` / `成品/` | script / storyboard / narration audio / video clips / animation / final output |

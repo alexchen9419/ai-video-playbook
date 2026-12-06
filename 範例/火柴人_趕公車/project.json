@@ -1,0 +1,169 @@
+{
+ "name": "趕公車",
+ "fps": 24,
+ "size": [
+  1280,
+  720
+ ],
+ "target_seconds": 70,
+ "tolerance_seconds": 20,
+ "anim_html": "動畫/anim.html",
+ "style": "paper",
+ "build_dir": "build",
+ "output_dir": "成品",
+ "browser_channel": null,
+ "subtitle": {
+  "max_chars": 22,
+  "font_name": "Microsoft JhengHei",
+  "font_file": "C:/Windows/Fonts/msjhbd.ttc",
+  "font_size": 17,
+  "margin_v": 14
+ },
+ "loudnorm": "I=-16:TP=-1.5:LRA=11",
+ "segments": [
+  {
+   "id": "s1",
+   "type": "anim",
+   "scene": "s1",
+   "lead": 2.2,
+   "gap": 0.5,
+   "tail": 2.8,
+   "lines": [
+    {
+     "wav": "語音/s1.wav",
+     "text": "早上七點五十分，小明睡過頭了。",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "anim",
+   "scene": "s2",
+   "lead": 0.8,
+   "gap": 0.5,
+   "tail": 3.6,
+   "lines": [
+    {
+     "wav": "語音/s2.wav",
+     "text": "公車八點整開，只剩十分鐘！",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "anim",
+   "scene": "s3",
+   "lead": 1.0,
+   "gap": 0.5,
+   "tail": 3.6,
+   "lines": [
+    {
+     "wav": "語音/s3.wav",
+     "text": "他一邊快走，一邊看手錶。",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "anim",
+   "scene": "s4",
+   "lead": 0.6,
+   "gap": 0.5,
+   "tail": 4.4,
+   "lines": [
+    {
+     "wav": "語音/s4.wav",
+     "text": "糟了，公車來了！",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "anim",
+   "scene": "s5",
+   "lead": 1.2,
+   "gap": 0.5,
+   "tail": 3.4,
+   "lines": [
+    {
+     "wav": "語音/s5.wav",
+     "text": "前面有個水坑，跳！",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "anim",
+   "scene": "s6",
+   "lead": 0.4,
+   "gap": 0.5,
+   "tail": 5.2,
+   "lines": [
+    {
+     "wav": "語音/s6.wav",
+     "text": "結果還是摔了一跤。",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "type": "anim",
+   "scene": "s7",
+   "lead": 1.6,
+   "gap": 0.5,
+   "tail": 3.6,
+   "lines": [
+    {
+     "wav": "語音/s7.wav",
+     "text": "阿華：「快點！我幫你擋著門！」",
+     "say": "快點！我幫你擋著門！",
+     "voice": "zh-TW-HsiaoYuNeural"
+    }
+   ]
+  },
+  {
+   "id": "s8",
+   "type": "anim",
+   "scene": "s8",
+   "lead": 2.6,
+   "gap": 0.5,
+   "tail": 3.0,
+   "lines": [
+    {
+     "wav": "語音/s8.wav",
+     "text": "呼，趕上了。",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  },
+  {
+   "id": "s9",
+   "type": "anim",
+   "scene": "s9",
+   "lead": 3.2,
+   "gap": 0.5,
+   "tail": 3.6,
+   "lines": [
+    {
+     "wav": "語音/s9.wav",
+     "text": "明天，記得早點起床。",
+     "voice": "zh-TW-HsiaoChenNeural"
+    }
+   ]
+  }
+ ],
+ "tts": {
+  "voice": "zh-TW-HsiaoChenNeural",
+  "rate": "+0%"
+ },
+ "anim_libs": [
+  "stickman"
+ ],
+ "anim_scenes": "動畫/scenes.js"
+}

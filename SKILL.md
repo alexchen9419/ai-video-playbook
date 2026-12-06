@@ -1,10 +1,10 @@
 ---
 name: ai-video-playbook
-description: End-to-end AI video production (directing → generation → post-production → output) for explainer, tutorial, science-explainer (科普), demo and short-drama videos, in Traditional Chinese or any language. Covers script and storyboard (分鏡表 PDF), live-action shots with Google Flow, or a no-Flow route of code-generated HTML animation plus TTS narration; narration-timed animation, subtitle burn-in, loudness normalization and automated QA. Use when the user wants to make, plan, storyboard, assemble, subtitle or check a video (做影片、講解片、解題影片、科普影片、為什麼…的影片、展示影片、情境劇、分鏡表、旁白、配音、字幕、純動畫影片、Google Flow).
+description: End-to-end AI video production (directing → generation → post-production → output) for explainer, tutorial, science-explainer (科普), stick-figure animation, demo and short-drama videos, in Traditional Chinese or any language. Covers script and storyboard (分鏡表 PDF), live-action shots with Google Flow, or a no-Flow route of code-generated HTML animation plus TTS narration; narration-timed animation, subtitle burn-in, loudness normalization and automated QA. Use when the user wants to make, plan, storyboard, assemble, subtitle or check a video (做影片、講解片、解題影片、科普影片、為什麼…的影片、火柴人動畫、展示影片、情境劇、分鏡表、旁白、配音、字幕、純動畫影片、Google Flow).
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -42,7 +42,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 
 **先問使用者再動手**（一次問完）：用途與觀眾、片長、要不要用 Google Flow（要花點數）還是純動畫、旁白來源（自己錄／TTS／Flow 語音）、必須出現的內容。
 
-**影片類型決定讀哪一章**：解題、程式講解看 [05 章](05_純動畫路線.md)；**科普（「為什麼…」「…是怎麼來的」）看 [06 章](06_科普影片.md)**，有正常版（看完能講出原理）與抽象版（少字、意象、慢節奏）兩種，沒指定先做正常版；產品展示、情境劇看 [01](01_導演.md)＋[02](02_生成_Flow.md)。
+**影片類型決定讀哪一章**：解題、程式講解看 [05 章](05_純動畫路線.md)；**科普（「為什麼…」「…是怎麼來的」）看 [06 章](06_科普影片.md)**，有正常版（看完能講出原理）與抽象版（少字、意象、慢節奏）兩種，沒指定先做正常版；產品展示、情境劇看 [01](01_導演.md)＋[02](02_生成_Flow.md)；**不用真人、改用會動的角色（火柴人）看 [07 章](07_火柴人動畫.md)**。
 
 **視覺風格每支片都要重新選**，不要沿用範本預設或照抄範例的長相：依主題與觀眾挑 1～2 套候選，`PY $SKILL/工具/style_preview.py 風格樣張.png` 出樣張給使用者選，寫進 `project.json` 的 `"style"`（[01 章](01_導演.md)「視覺風格」）。
 
@@ -53,7 +53,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 | 導演 | 寫 `腳本.md`：分段、每句旁白、角色外型；把每段寫進 `project.json` 的 `segments`（含 `board` 分鏡欄位）；`PY $SKILL/工具/storyboard.py project.json` 出 `分鏡表.pdf` 給使用者確認 | [01_導演.md](01_導演.md) |
 | 生成（選用） | Google Flow：先生關鍵影格、確認後才轉影片；每鏡 ≤ 8 秒、一鏡一人說話；**每支影片都要使用者核准** | [02_生成_Flow.md](02_生成_Flow.md) |
 | 旁白 | `PY $SKILL/工具/tts.py project.json`（edge-tts，台灣華語），或使用者錄音放到 `lines[].wav`；唸錯的字用 `say` 欄位修正 | [05_純動畫路線.md](05_純動畫路線.md) |
-| 動畫 | 改 `動畫/anim.html`（每段一個 scene；字卡、條列、大特寫輪流，用 `cam()` 推近，見 05「畫面變化」）；`PREVIEW=1,5 PY $SKILL/工具/make_anim.py project.json <id>` 看構圖，再跑全部 | [03_後製.md](03_後製.md) |
+| 動畫 | 用函式庫時寫 `動畫/scenes.js`＋`project.json` 的 `anim_libs`（`stickman`、`code`、`optics`），`PY $SKILL/工具/build_anim.py project.json` 組成 `anim.html`；音效 `PY $SKILL/工具/sfx.py project.json`（07 章）。不用函式庫時直接改 `動畫/anim.html`（每段一個 scene；字卡、條列、大特寫輪流，用 `cam()` 推近，見 05「畫面變化」）；`PREVIEW=1,5 PY $SKILL/工具/make_anim.py project.json <id>` 看構圖，再跑全部 | [03_後製.md](03_後製.md) |
 | 組裝 | `PY $SKILL/工具/assemble.py project.json` → `成品/<名稱>_字幕.mp4`、`_無字幕.mp4`、`.srt` | [04_輸出與驗收.md](04_輸出與驗收.md) |
 | 驗收 | `PY $SKILL/工具/qa.py project.json`：片長、響度、超過 2 秒靜音、黑畫面、字幕；輸出縮圖總覽 | [04_輸出與驗收.md](04_輸出與驗收.md) |
 
@@ -65,7 +65,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 - `anim`：`lines[]`（每句 `wav`＋`text`，可加 `say`）；片長由旁白 WAV 長度＋`lead`／`gap`／`tail` 決定；`scene` 指定 HTML 裡的場景。也可用 `renderer: "command"` 交給自己的程式產生。
 - `clip`：現成影片（字卡、片尾），字幕用 `lines[].at` 指定時間。
 
-完整欄位看 [範本/project_範本.json](範本/project_範本.json)；可直接重建的完整範例：[範例/UVa10327/](範例/UVa10327/)（Flow＋動畫）、[範例/純動畫_UVa10327/](範例/純動畫_UVa10327/)、[範例/科普_彩虹/](範例/科普_彩虹/)（科普，正常版＋抽象版）。
+完整欄位看 [範本/project_範本.json](範本/project_範本.json)；可直接重建的完整範例：[範例/UVa10327/](範例/UVa10327/)（Flow＋動畫）、[範例/純動畫_UVa10327/](範例/純動畫_UVa10327/)、[範例/科普_彩虹/](範例/科普_彩虹/)（科普，正常版＋抽象版）、[範例/火柴人_趕公車/](範例/火柴人_趕公車/)（火柴人＋音效）。
 
 ### 動畫 HTML 合約（不可改）
 

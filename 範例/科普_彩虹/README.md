@@ -17,7 +17,7 @@ python 工具/qa.py        範例/科普_彩虹/正常版/project.json
 
 抽象版把路徑換成 `抽象版/project.json`。
 
-- `optics.js`：光學工具的原始碼，兩版的 `動畫/anim.html` 都已內含。
+- `optics.js`：光學工具的原始碼，兩版的 `動畫/anim.html` 都已內含；新專案請改用函式庫 `範本/lib/optics.js`（`anim_libs: ["optics"]`＋`工具/build_anim.py`）。
   - 包含司乃耳定律的光線追蹤 `trace()`、逐段畫出的光線 `ray()`／`seg()`、彩虹色帶 `band()`、固定種子亂數 `rng()`。
   - 做其他光學題目（稜鏡、透鏡、海市蜃樓）時，把它貼進自己的 `anim.html`，放在場景之前。
 - 查證過的數字（水的折射率 1.331～1.343）：

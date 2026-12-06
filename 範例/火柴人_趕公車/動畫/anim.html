@@ -1,0 +1,631 @@
+<!doctype html>
+<!--
+動畫範本。合約（make_anim.py 依此呼叫，不可改）：
+  1. 網址參數 ?scene=<段落id>&cues=<JSON 陣列 [[開始秒,結束秒], ...]>，第 k 組是第 k 句旁白的說話區間；
+     另有 &style=<風格>（project.json 的 "style"，段落可用自己的 "style" 覆蓋）。
+  2. 全域函式 window.setT(t)：把畫面畫成第 t 秒的樣子。必須是「純函式」——同一個 t 永遠畫出同一張圖，
+     不能用 setTimeout、CSS transition/animation、Date.now()、Math.random()（要亂數就用固定種子）。
+  3. 畫面固定 1280×720，背景不透明。字型用本機檔案（@font-face url(file:///...)），不要連網路。
+做法：每個 scene 是一個 { build(), draw(t) }；build 建立 DOM，draw 依 t 與 CUES 設定透明度／位置。
+動畫重點跟著旁白走：第 k 句講到什麼，就在 S(k).s 附近讓它出現、在講的期間反白。
+
+風格：STYLES 裡每一套都有自己的配色、字型、裝飾背景、進場動作（enter）與字卡版型。
+  - 顏色一律用 var(--bg) var(--fg) var(--acc) 等變數，不要寫死色碼，換風格才會整套跟著換。
+  - 可以改現有風格的數值，或照格式新增一套；預覽全部風格：python 工具/style_preview.py
+  - 同一支片內也要有變化：字卡、條列、大特寫輪流用，並用 cam() 推近、平移（見 05_純動畫路線.md「畫面變化」）。
+-->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:TC;src:url("file:///C:/Windows/Fonts/NotoSansTC-VF.ttf"),url("file:///C:/Windows/Fonts/msjh.ttc");}
+@font-face{font-family:SERIF;src:url("file:///C:/Windows/Fonts/NotoSerifTC-VF.ttf"),url("file:///C:/Windows/Fonts/mingliu.ttc");}
+@font-face{font-family:KAI;src:url("file:///C:/Windows/Fonts/kaiu.ttf");}
+@font-face{font-family:MONO;src:url("file:///C:/Windows/Fonts/consola.ttf");}
+@font-face{font-family:LAT;src:url("file:///C:/Windows/Fonts/bahnschrift.ttf");}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--fg)}
+#deco,#stage{position:absolute;left:0;top:0;width:1280px;height:720px}
+#stage{transform-origin:0 0}
+.abs{position:absolute}
+.title{font-family:var(--head);font-size:56px;font-weight:800}
+.sub{font-size:28px;color:var(--mute);font-weight:600}
+.tag{display:inline-block;font-size:20px;font-weight:700;padding:4px 14px;background:var(--fg);color:var(--bg);border-radius:var(--r)}
+.bul{font-size:36px;font-weight:600;line-height:1.5;padding:6px 18px;border-radius:var(--r)}
+.bul.hl{background:var(--hl)}
+b,.acc{color:var(--acc)} .acc2{color:var(--acc2)}
+.box{width:120px;height:120px;display:flex;align-items:center;justify-content:center;font:700 64px var(--num);
+  background:var(--card);border:var(--bw) solid var(--acc2);border-radius:var(--r);box-shadow:var(--shadow);color:var(--fg)}
+.box.on{border-color:var(--acc);color:var(--acc)}
+.card{width:1280px;text-align:center}
+.card .main{font-family:var(--head);font-size:84px;font-weight:900;line-height:1.25}
+.card .sub{margin-top:18px}
+/* ---- 各風格的版型差異（只寫跟預設不同的地方） ---- */
+body.s-chalk .title,body.s-chalk .card .main{font-weight:400;letter-spacing:2px}
+body.s-chalk .tag{background:transparent;color:var(--acc);border:2px dashed var(--acc)}
+body.s-chalk .box{background:transparent;border-style:dashed}
+body.s-neon .title,body.s-neon .card .main{text-shadow:0 0 18px var(--acc)}
+body.s-neon .box.on{box-shadow:0 0 24px var(--acc)}
+body.s-neon .tag{background:transparent;color:var(--acc);border:1px solid var(--acc);font-family:MONO}
+body.s-editorial .card{text-align:left;left:110px!important;width:1060px}
+body.s-editorial .card .main{font-size:104px;line-height:1.1}
+body.s-editorial .card .sub{border-top:6px solid var(--fg);padding-top:16px;width:60%}
+body.s-editorial .tag{background:var(--acc);color:#fff;border-radius:0}
+body.s-pop .card .main{transform:rotate(-2deg)}
+body.s-pop .tag{border:3px solid #111;background:#fff;color:#111;box-shadow:4px 4px 0 #111}
+body.s-pop .bul.hl{background:#fff;box-shadow:5px 5px 0 #111;border:3px solid #111}
+body.s-chalk .bul::before{content:"— ";color:var(--acc2)}
+body.s-neon .bul::before{content:"› ";color:var(--acc);font-family:MONO}
+body.s-editorial .bul{border-left:8px solid transparent;border-radius:0;padding-left:22px}
+body.s-editorial .bul.hl{border-left-color:var(--acc);background:transparent}
+body.s-editorial .title{font-size:72px}
+body.s-pop .bul{border:3px solid transparent}
+body.s-dusk .title,body.s-dusk .card .main{font-weight:400;letter-spacing:3px}
+body.s-dusk .tag{background:transparent;color:var(--acc);border:1px solid rgba(255,207,150,.5);letter-spacing:4px;font-weight:400}
+body.s-dusk .bul.hl{background:transparent;text-shadow:0 0 18px var(--acc)}
+body.s-blueprint .box{background:transparent}
+body.s-blueprint .bul{border:1px dashed transparent}
+body.s-blueprint .bul.hl{border-color:var(--acc);background:transparent}
+body.s-blueprint .tag{background:transparent;color:var(--acc);border:1px solid var(--fg);font-family:MONO;letter-spacing:3px}
+</style></head><body>
+<div id="deco"></div><div id="stage"><div id="root"></div></div>
+<script>
+const Q=new URLSearchParams(location.search);
+const SCENE=Q.get('scene')||'demo';
+const CUES=JSON.parse(Q.get('cues')||'[[0.8,4],[4.5,8],[8.5,12]]');
+const R=document.getElementById('root'), STAGE=document.getElementById('stage'), DECO=document.getElementById('deco');
+
+// ---- 風格 ----
+// motion：rise 上浮｜wipe 粉筆由左寫出｜pop 放大彈出｜slide 由左滑入｜bounce 誇張回彈｜draw 描線展開｜drift 由模糊慢慢浮現
+const STYLES={
+  paper:    {name:'紙本簡報', bg:'#f6f4ee',fg:'#1f2937',mute:'#6b7280',acc:'#dc2626',acc2:'#2563eb',hl:'#fef3c7',card:'#fff',
+             font:'TC',head:'TC',num:'TC',r:'12px',bw:'3px',shadow:'none',motion:'rise',deco:'none'},
+  chalk:    {name:'黑板粉筆', bg:'#25392f',fg:'#f3f0e4',mute:'#b8c4b6',acc:'#ffd866',acc2:'#f5a9bc',hl:'rgba(255,216,102,.16)',card:'transparent',
+             font:'TC',head:'KAI',num:'KAI',r:'6px',bw:'3px',shadow:'none',motion:'wipe',deco:'chalk'},
+  neon:     {name:'深色科技', bg:'#0a0f1f',fg:'#e6f1ff',mute:'#7f8fb0',acc:'#22d3ee',acc2:'#a78bfa',hl:'rgba(34,211,238,.14)',card:'#111a33',
+             font:'TC',head:'TC',num:'MONO',r:'10px',bw:'2px',shadow:'0 0 0 1px rgba(255,255,255,.04)',motion:'pop',deco:'grid'},
+  editorial:{name:'雜誌編排', bg:'#fbfaf7',fg:'#111111',mute:'#555555',acc:'#ff4f1f',acc2:'#111111',hl:'#ffe1d4',card:'#fff',
+             font:'TC',head:'SERIF',num:'SERIF',r:'0',bw:'4px',shadow:'none',motion:'slide',deco:'rule'},
+  pop:      {name:'活潑漫畫', bg:'#ffd23f',fg:'#111111',mute:'#3a3a3a',acc:'#e63964',acc2:'#1f6fb2',hl:'#fff',card:'#fff',
+             font:'TC',head:'TC',num:'LAT',r:'18px',bw:'4px',shadow:'6px 6px 0 #111',motion:'bounce',deco:'dots'},
+  blueprint:{name:'工程藍圖', bg:'#0f3d6e',fg:'#eaf4ff',mute:'#9cc3e6',acc:'#ffcf5c',acc2:'#7fd1ff',hl:'rgba(255,207,92,.16)',card:'transparent',
+             font:'TC',head:'TC',num:'MONO',r:'0',bw:'2px',shadow:'none',motion:'draw',deco:'blueprint'},
+  dusk:     {name:'暮色抽象', bg:'#0d0f22',fg:'#f4f1ea',mute:'#9ea3c4',acc:'#ffcf96',acc2:'#9fd3ff',hl:'rgba(255,207,150,.10)',card:'transparent',
+             font:'TC',head:'SERIF',num:'SERIF',r:'999px',bw:'1px',shadow:'none',motion:'drift',deco:'dusk'},
+};
+const STYLE_ID=STYLES[Q.get('style')]?Q.get('style'):'paper', ST=STYLES[STYLE_ID];
+document.body.classList.add('s-'+STYLE_ID);
+for(const k of ['bg','fg','mute','acc','acc2','hl','card','r','bw','shadow']) document.documentElement.style.setProperty('--'+k,ST[k]);
+for(const k of ['font','head','num']) document.documentElement.style.setProperty('--'+k,ST[k]+',TC,sans-serif');
+// 裝飾背景：只用 CSS 漸層，固定不動，不會影響「純函式」
+DECO.style.background={
+  none:'none',
+  chalk:'radial-gradient(ellipse at 20% 30%,rgba(255,255,255,.06),transparent 45%),radial-gradient(ellipse at 80% 75%,rgba(255,255,255,.05),transparent 40%)',
+  grid:'linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px) 0 0/40px 40px',
+  rule:'linear-gradient(var(--fg),var(--fg)) 0 0/100% 10px no-repeat',
+  dots:'radial-gradient(rgba(0,0,0,.12) 2px,transparent 2.5px) 0 0/22px 22px',
+  dusk:'radial-gradient(ellipse at 50% 125%,rgba(126,92,210,.38),transparent 60%),radial-gradient(ellipse at 15% -15%,rgba(255,170,110,.16),transparent 55%)',
+  blueprint:'linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/16px 16px',
+}[ST.deco];
+
+// ---- 共用小工具 ----
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ez=x=>{x=cl(x);return x*x*(3-2*x)};                 // smoothstep
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};  // 會超過 1 再回來
+const pr=(t,a,b)=>ez((t-a)/(b-a));                         // t 在 a→b 之間的進度 0..1
+function el(tag,cls,html,par){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(par||R).appendChild(e);return e}
+function at(e,x,y){e.style.left=x+'px';e.style.top=y+'px';return e}
+function op(e,v){e.style.opacity=v;e.style.visibility=v<=0.001?'hidden':'visible'}
+function S(k){const c=CUES[Math.min(k,CUES.length-1)];return {s:c[0],e:c[1],f:x=>c[0]+x*(c[1]-c[0])}}  // 第 k 句；f(0.5)=講到一半
+const speaking=(t,k)=>t>=S(k).s-0.1&&t<=S(k).e+0.2;
+
+// 進場：動作依風格不同（e 不要再自己設 transform，要位移請包一層 div）
+function enter(e,t,t0,d=0.55){
+  const x=(t-t0)/d, p=ez(x);
+  e.style.clipPath=''; e.style.transform=''; e.style.filter='';
+  switch(ST.motion){
+    case 'wipe':  op(e,cl(x*4)); e.style.clipPath=`inset(0 ${(1-p)*100}% 0 0)`; break;
+    case 'pop':   op(e,p); e.style.transform=`scale(${0.82+0.18*back(x)})`; break;
+    case 'slide': op(e,p); e.style.transform=`translateX(${(1-p)*-70}px)`; e.style.clipPath=`inset(0 0 0 ${(1-p)*30}%)`; break;
+    case 'bounce':op(e,cl(x*3)); e.style.transform=`scale(${back(x)}) rotate(${(1-p)*-6}deg)`; break;
+    case 'draw':  op(e,cl(x*2)); e.style.clipPath=`inset(0 ${(1-p)*100}% ${(1-p)*60}% 0)`; break;
+    case 'drift': {const q=ez(x*0.6); op(e,q); e.style.filter=q<1?`blur(${(1-q)*10}px)`:''; e.style.transform=`scale(${1.05-0.05*q})`; break}
+    default:      op(e,p); e.style.transform=`translateY(${(1-p)*24}px)`;
+  }
+}
+const rise=enter;  // 舊名稱相容
+
+// 鏡頭：keys=[[秒,{x,y,s}],...]，(x,y) 是畫面要對準的點（stage 座標），s 是放大倍率。兩個關鍵格之間平滑移動。
+function cam(t,keys){
+  let a=keys[0],b=keys[0];
+  for(const k of keys){if(k[0]<=t)a=k;if(k[0]>=t){b=k;break}}
+  const p=a===b?0:pr(t,a[0],b[0]), v=n=>a[1][n]+(b[1][n]-a[1][n])*p;
+  STAGE.style.transform=`translate(640px,360px) scale(${v('s')}) translate(${-v('x')}px,${-v('y')}px)`;
+}
+
+// 字卡：標籤 → 主標（第 k 句開始時）→ 副標（講到一半），講話期間慢速推近；版型依風格不同
+function card(tag,main,sub){
+  const w=at(el('div','abs card'),0,0);
+  const g=el('div','',`<span class="tag">${tag}</span>`,w), m=el('div','main',main,w), s=el('div','sub',sub,w);
+  return {w,draw(t,k=0){
+    const h=w.offsetHeight; w.style.top=(330-h/2)+'px';
+    enter(g,t,Math.max(0,S(k).s-0.6),0.4); enter(m,t,S(k).s,0.6); enter(s,t,S(k).f(0.5),0.5);
+    cam(t,[[0,{x:640,y:360,s:1}],[S(k).e+0.5,{x:640,y:360,s:1.03}]]);
+  }};
+}
+
+// 方塊列：數字方塊置中排一列，回傳每個方塊的中心點（畫弧線用）
+function boxes(vals,cx,cy,gap=48,w=150){
+  const n=vals.length,x0=cx-(n*w+(n-1)*gap)/2;
+  return vals.map((v,i)=>{const e=at(el('div','abs box',v),x0+i*(w+gap),cy-w/2);
+    e.style.width=e.style.height=w+'px';e.style.fontSize=Math.round(w*0.52)+'px';
+    return {e,x:x0+i*(w+gap)+w/2,y:cy,w}});
+}
+// 弧線（SVG，依進度 p 從頭畫到尾）
+const SVGNS='http://www.w3.org/2000/svg';
+const svg=(()=>{const s=document.createElementNS(SVGNS,'svg');s.setAttribute('width',1280);s.setAttribute('height',720);s.style.position='absolute';s.style.left=s.style.top=0;s.style.overflow='visible';R.appendChild(s);return s})();
+function arc(a,b,hgt){
+  const p=document.createElementNS(SVGNS,'path');
+  const top=a.y-(a.w||120)/2-4;
+  p.setAttribute('d',`M${a.x} ${top} C${a.x} ${top-hgt},${b.x} ${top-hgt},${b.x} ${top}`);
+  p.setAttribute('fill','none');p.style.stroke='var(--acc)';p.setAttribute('stroke-width',6);p.setAttribute('stroke-linecap','round');
+  svg.appendChild(p);const L=p.getTotalLength();p.style.strokeDasharray=L;
+  return v=>{p.style.strokeDashoffset=L*(1-cl(v));p.style.opacity=v>0?1:0};
+}
+
+window.TAILS={"s1": 2.8, "s2": 3.6, "s3": 3.6, "s4": 4.4, "s5": 3.4, "s6": 5.2, "s7": 3.6, "s8": 3.0, "s9": 3.6};
+// ---- base.js：所有函式庫共用的小工具（build_anim.py 一定會先載入）----
+function sv(tag,attrs,par){const e=document.createElementNS(SVGNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(par||svg).appendChild(e);return e}
+const lerp=(a,b,p)=>a+(b-a)*p;
+// 固定種子亂數（大量粒子用；同一個種子每次結果一樣，符合純函式）
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+// 只有一張字卡的段落
+const cardScene=(tag,main,sub)=>({build(){this.c=card(tag,main,sub)},draw(t){this.c.draw(t,0)}});
+// 這一段的總長（秒）：最後一句結束＋tail；build_anim.py 會寫入 window.TAILS
+const T_END=()=>S(CUES.length-1).e+((window.TAILS||{})[SCENE]||0);
+
+// ===== stickman.js：進階火柴人骨架（說明見 07_火柴人動畫.md）=====
+// 角度：四肢以「正下方」為 0，往面向的方向為正；軀幹以「正上方」為 0，往前傾為正。f=+1 面向右、-1 面向左。
+const D=Math.PI/180;
+const V=(x,y)=>({x,y}), vadd=(a,b)=>V(a.x+b.x,a.y+b.y), vsub=(a,b)=>V(a.x-b.x,a.y-b.y), vmul=(a,k)=>V(a.x*k,a.y*k), vlen=a=>Math.hypot(a.x,a.y), vlerp=(a,b,p)=>V(a.x+(b.x-a.x)*p,a.y+(b.y-a.y)*p);
+const DIM={head:23,neck:9,torso:72,ua:40,fa:38,th:50,sh:50};
+const LEG=DIM.th+DIM.sh, STAND=LEG-2;   // 站立時髖到腳底的高度
+
+// 兩節 IK：root→target，回傳中間關節；prefer(mid) 越大越好
+function ik(root,target,l1,l2,prefer){
+  let d=vsub(target,root),L=vlen(d);const max=l1+l2-0.01;
+  if(L>max){d=vmul(d,max/L);L=max;target=vadd(root,d)} if(L<1e-3)L=1e-3;
+  const ang=Math.atan2(d.y,d.x),A=Math.acos(cl((l1*l1+L*L-l2*l2)/(2*l1*L),-1,1));
+  const m1=vadd(root,V(l1*Math.cos(ang+A),l1*Math.sin(ang+A))),m2=vadd(root,V(l1*Math.cos(ang-A),l1*Math.sin(ang-A)));
+  return {mid:prefer(m1)>=prefer(m2)?m1:m2,end:target};
+}
+const limb=(a,f)=>V(f*Math.sin(a),Math.cos(a));
+
+// 姿勢（預設：站直）
+function pose(o={}){return Object.assign({x:640,y:560-STAND,f:1,torso:0,head:0,aN:[8*D,15*D],aF:[-8*D,15*D],lN:[3*D,4*D],lF:[-3*D,4*D],
+  ikN:null,ikF:null,hN:null,hF:null,face:'neutral',blink:0,mouth:0,look:0,sweat:0},o)}
+// 兩個姿勢之間插值（數值逐項；IK 目標兩邊都有才插值）
+function mix(a,b,p){
+  const o={};for(const k in a){const x=a[k],y=b[k];
+    if(typeof x==='number'&&typeof y==='number')o[k]=x+(y-x)*p;
+    else if(Array.isArray(x)&&Array.isArray(y))o[k]=x.map((v,i)=>v+(y[i]-v)*p);
+    else if(x&&y&&typeof x==='object'&&'x' in x&&'x' in y)o[k]=vlerp(x,y,p);
+    else o[k]=p<0.5?x:y;}
+  for(const k in b)if(!(k in o))o[k]=b[k];return o;
+}
+// 關鍵姿勢時間軸：keys=[[秒,姿勢],...]
+function track(t,keys){if(t<=keys[0][0])return keys[0][1];for(let i=0;i<keys.length-1;i++){const [t0,a]=keys[i],[t1,b]=keys[i+1];if(t<=t1)return mix(a,b,ez((t-t0)/(t1-t0)))}return keys[keys.length-1][1]}
+
+// ---- 步態：從 t0 模擬到 t（固定步長，純函式）----
+// opts: x0, f, ground(x)→地面 y, speed(t)→px/s, prm(speed)→{S 步長, sf 著地比例, h 抬腳, hip 髖高, bob 起伏}
+function gait(t,o){
+  const dt=1/240;let x=o.x0,ph=0,tt=o.t0||0;const f=o.f,G=o.ground;
+  const feet=[{p:V(o.x0+f*6,G(o.x0+f*6)),from:null,to:null},{p:V(o.x0-f*6,G(o.x0-f*6)),from:null,to:null}];
+  const off=[0,0.5];let prm=o.prm(0),v=0;
+  const st=()=>feet.map((ft,i)=>{const u=ph+off[i],c=u-Math.floor(u);return c});
+  let prev=st();
+  while(tt<t-1e-9){const h=Math.min(dt,t-tt);v=o.speed(tt);prm=o.prm(v);x+=f*v*h;ph+=v*h/prm.S;tt+=h;
+    const cur=st();
+    feet.forEach((ft,i)=>{const c0=prev[i],c=cur[i];
+      if(c<c0){ // 著地
+        const px=x+f*prm.sf/2*prm.S;ft.p=V(px,G(px));ft.from=null;if(o.ev)o.ev.push([tt,i,v]);}
+      else if(c0<prm.sf&&c>=prm.sf){ // 抬腳：記下起點
+        ft.from=V(ft.p.x,ft.p.y);}
+    });prev=cur;}
+  const c=prev;
+  const pos=feet.map((ft,i)=>{if(c[i]<prm.sf||!ft.from)return {p:ft.p,air:0};
+    const q=(c[i]-prm.sf)/(1-prm.sf),rate=Math.max(v,1)/prm.S,remain=(1-c[i])/rate;
+    const tx=x+f*(v*remain+prm.sf/2*prm.S),to=V(tx,G(tx));
+    const e=ez(q);return {p:V(lerp(ft.from.x,to.x,e),lerp(ft.from.y,to.y,e)-prm.h*Math.sin(Math.PI*q)),air:q}});
+  const gy=G(x),bob=prm.bob*Math.cos(4*Math.PI*(ph+0.1));
+  return {x,y:gy-prm.hip+bob,feet:pos,ph,v,prm};
+}
+// 步態 → 姿勢（腳用 IK，手臂反向擺）
+function gaitPose(g,f,extra={}){
+  const k=g.prm,run=k.run||0,a=k.arm||22*D;
+  const sw=Math.cos(2*Math.PI*g.ph);
+  return pose(Object.assign({x:g.x,y:g.y,f,torso:k.lean||0.05,ikN:g.feet[0].p,ikF:g.feet[1].p,
+    aN:[-a*sw,lerp(20,95,run)*D],aF:[a*sw,lerp(20,95,run)*D]},extra));
+}
+const WALK=v=>({S:118,sf:0.62,h:16,hip:STAND-3,bob:3,lean:0.06,arm:24*D,run:0});
+const RUN=v=>({S:190,sf:0.36,h:34,hip:STAND-10,bob:7,lean:0.32,arm:58*D,run:1});
+const BLEND=(v,v0=140,v1=260)=>{const p=ez((v-v0)/(v1-v0)),a=WALK(v),b=RUN(v);const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*p;return o};
+
+// ---- 角色 ----
+function stickman(opt){
+  const c=Object.assign({body:'#1f2937',far:'#6b7280',skin:'#fffdf7',w:12,bag:null,hat:null,tuft:true},opt);
+  const g=sv('g',{});
+  const shadow=sv('ellipse',{rx:44,ry:8},g);shadow.style.fill='rgba(0,0,0,.16)';
+  const P=(w,col)=>{const p=sv('path',{fill:'none','stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'},g);p.style.stroke=col;return p};
+  const legF=P(c.w,c.far),armF=P(c.w-1,c.far);
+  const handF=sv('circle',{r:6},g);handF.style.fill=c.far;
+  let bagG=null,bag=null,strap=null;
+  if(c.bag){bagG=sv('g',{},g);bag=sv('rect',{x:-17,y:-24,width:34,height:44,rx:9,'stroke-width':4},bagG);bag.style.fill=c.bag;bag.style.stroke=c.body;
+    const pk=sv('rect',{x:-11,y:2,width:22,height:12,rx:4,'stroke-width':3},bagG);pk.style.fill='rgba(255,255,255,.35)';pk.style.stroke=c.body;
+    strap=P(4,c.body);}
+  const torso=P(c.w+4,c.body),legN=P(c.w,c.body);
+  const head=sv('g',{},g);
+  const hc=sv('circle',{r:DIM.head,'stroke-width':5},head);hc.style.fill=c.skin;hc.style.stroke=c.body;
+  let hat=null;if(c.hat){hat=sv('path',{d:'M-24 -4 Q-24 -30 0 -30 Q24 -30 24 -4 Z M18 -6 L36 -4','stroke-width':4,'stroke-linejoin':'round'},head);hat.style.fill=c.hat;hat.style.stroke=c.body}
+  let tuft=null;if(c.tuft){tuft=sv('path',{d:'M-4 -22 Q-2 -34 4 -38 M2 -22 Q6 -32 12 -34','stroke-width':4,fill:'none','stroke-linecap':'round'},head);tuft.style.stroke=c.body}
+  const eyes=[0,1].map(()=>{const e=sv('ellipse',{rx:2.8,ry:3.8},head);e.style.fill=c.body;return e});
+  const brows=[0,1].map(()=>{const b=sv('line',{'stroke-width':3,'stroke-linecap':'round'},head);b.style.stroke=c.body;return b});
+  const mouth=sv('path',{'stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'},head);mouth.style.stroke=c.body;
+  const sweat=sv('path',{d:'M0 0 Q-5 8 0 12 Q5 8 0 0 Z'},head);sweat.style.fill='#60a5fa';
+  const armN=P(c.w-1,c.body);
+  const handN=sv('circle',{r:6},g);handN.style.fill=c.body;const hands=[handN,handF];
+  const extra=sv('g',{},g);
+  const pts=a=>'M'+a.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' L');
+  const api={g,c,extra,draw(p,G=560,bagMode=null){
+    const f=p.f,hip=V(p.x,p.y);
+    const up=V(f*Math.sin(p.torso),-Math.cos(p.torso));
+    const neck=vadd(hip,vmul(up,DIM.torso)),sh=vadd(hip,vmul(up,DIM.torso-8));
+    const hd=vadd(neck,vmul(V(f*Math.sin(p.torso+p.head),-Math.cos(p.torso+p.head)),DIM.neck+DIM.head-4));
+    const leg=(ang,tgt)=>{if(tgt){const r=ik(hip,tgt,DIM.th,DIM.sh,m=>f*(m.x-hip.x)-0.2*m.y);return [hip,r.mid,r.end]}
+      const k=vadd(hip,vmul(limb(ang[0],f),DIM.th));return [hip,k,vadd(k,vmul(limb(ang[0]-ang[1],f),DIM.sh))]};
+    const arm=(ang,tgt)=>{if(tgt){const r=ik(sh,tgt,DIM.ua,DIM.fa,m=>-f*(m.x-sh.x)+0.5*(m.y-sh.y));return [sh,r.mid,r.end]}
+      const e=vadd(sh,vmul(limb(ang[0]+p.torso*0,f),DIM.ua));return [sh,e,vadd(e,vmul(limb(ang[0]+ang[1],f),DIM.fa))]};
+    const LN=leg(p.lN,p.ikN),LF=leg(p.lF,p.ikF),AN=arm(p.aN,p.hN),AF=arm(p.aF,p.hF);
+    legN.setAttribute('d',pts(LN));legF.setAttribute('d',pts(LF));armN.setAttribute('d',pts(AN));armF.setAttribute('d',pts(AF));
+    torso.setAttribute('d',pts([hip,neck]));
+    hands[0].setAttribute('cx',AN[2].x);hands[0].setAttribute('cy',AN[2].y);hands[1].setAttribute('cx',AF[2].x);hands[1].setAttribute('cy',AF[2].y);
+    const tilt=(p.torso+p.head)/D;
+    head.setAttribute('transform',`translate(${hd.x} ${hd.y}) rotate(${f*tilt}) scale(${f} 1)`);
+    // 表情
+    const bl=cl(p.blink),E=[[5,-4],[15,-4]];
+    eyes.forEach((e,i)=>{e.setAttribute('cx',E[i][0]+p.look);e.setAttribute('cy',E[i][1]);e.setAttribute('ry',Math.max(0.5,3.8*(1-bl)));e.setAttribute('rx',bl>0.8?3.5:2.8)});
+    const B={neutral:[0,0],smile:[1,0],shock:[-4,-3],tired:[2,3],sleep:[0,1],grit:[2,-4],worry:[-2,4]}[p.face]||[0,0];
+    brows.forEach((b,i)=>{const x=E[i][0],dy=B[0];b.setAttribute('x1',x-4);b.setAttribute('x2',x+4);b.setAttribute('y1',-12+dy+(i?-1:1)*B[1]*0.5);b.setAttribute('y2',-12+dy-(i?-1:1)*B[1]*0.5)});
+    const m=cl(p.mouth);let md;
+    if(p.face==='smile')md=`M4 8 Q10 ${14+m*4} 17 8`;
+    else if(p.face==='shock'||m>0.05)md=`M7 ${10-1-m*3} Q11 ${10-2-m*3} 13 ${10-1-m*3} Q14 ${10+m*6} 10 ${10+1+m*6} Q6 ${10+m*6} 7 ${10-1-m*3} Z`;
+    else if(p.face==='grit')md='M5 10 L16 10 M8 8 L8 12 M12 8 L12 12';
+    else if(p.face==='tired'||p.face==='worry')md='M5 12 Q10 8 16 12';
+    else md='M6 10 L14 10';
+    mouth.setAttribute('d',md);mouth.style.fill=(p.face==='shock'||m>0.05)?c.body:'none';
+    sweat.setAttribute('transform',`translate(-14 ${-14+p.sweat*6})`);sweat.style.opacity=p.sweat>0?Math.min(1,p.sweat*3):0;
+    // 影子：依離地高度縮小
+    const fy=Math.max(LN[2].y,LF[2].y),hgt=Math.max(0,G-fy);
+    shadow.setAttribute('cx',(LN[2].x+LF[2].x)/2);shadow.setAttribute('cy',G+2);shadow.setAttribute('rx',44*Math.max(0.35,1-hgt/220));shadow.style.opacity=Math.max(0.3,1-hgt/220);
+    // 書包
+    if(bagG){
+      if(bagMode&&bagMode.free){bagG.setAttribute('transform',`translate(${bagMode.free.x} ${bagMode.free.y}) rotate(${bagMode.rot||0})`);strap.style.opacity=0}
+      else if(bagMode&&bagMode.hand){const hp=AN[2];bagG.setAttribute('transform',`translate(${hp.x} ${hp.y+20}) rotate(${bagMode.rot||0})`);strap.style.opacity=0}
+      else{const sw=(bagMode&&bagMode.swing)||0,bp=vadd(vadd(hip,vmul(up,DIM.torso*0.55)),V(-f*20,0));
+        bagG.setAttribute('transform',`translate(${bp.x} ${bp.y}) rotate(${f*(p.torso/D)+sw})`);
+        strap.style.opacity=1;strap.setAttribute('d',pts([vadd(sh,V(f*2,4)),vadd(bp,V(-f*4,-18))]))}
+    }
+    return {hip,neck,sh,hd,hN:AN[2],hF:AF[2],fN:LN[2],fF:LF[2]};
+  }};
+  return api;
+}
+// 灰塵：在 (x,y) 於 t0 揚起
+function dust(par){const cs=[0,1,2,3,4].map(()=>{const c=sv('circle',{r:0},par);c.style.fill='rgba(120,113,108,.35)';return c});
+  return (t,t0,x,y,f=1)=>cs.forEach((c,i)=>{const q=(t-t0)/0.6;if(q<0||q>1){c.style.opacity=0;return}
+    const a=(i-2)*0.5;c.setAttribute('cx',x+Math.sin(a)*40*q-f*10*q);c.setAttribute('cy',y-14*q*(1+i%2));c.setAttribute('r',6+12*q);c.style.opacity=(1-q)*0.9})}
+// 速度線
+function speedLines(par,n=6){const ls=[...Array(n)].map(()=>{const l=sv('line',{'stroke-width':3,'stroke-linecap':'round'},par);l.style.stroke='rgba(31,41,55,.35)';return l});
+  return (t,x,y,f,amt)=>ls.forEach((l,i)=>{const yy=y-70+i*24,ph=((t*3+i*0.37)%1),len=40+50*amt,xx=x-f*(60+ph*80);
+    l.setAttribute('x1',xx);l.setAttribute('x2',xx-f*len);l.setAttribute('y1',yy);l.setAttribute('y2',yy);l.style.opacity=amt*(1-ph)})}
+
+// ---- 常用組合 ----
+// 多段串接：parts=[[開始秒,t=>姿勢],...]，切換時在 b 秒內平滑混合（步態 → 關鍵姿勢 → 步態）
+function chain(t,parts,b=0.25){let i=0;for(let k=0;k<parts.length;k++)if(t>=parts[k][0])i=k;
+  const cur=parts[i][1](t);if(i===0||t>parts[i][0]+b)return cur;return mix(parts[i-1][1](t),cur,ez((t-parts[i][0])/b))}
+// 站在 x，雙腳踩在地面 G
+const standAt=(x,f=1,o={},G=560)=>pose(Object.assign({x,y:G-STAND,f,ikN:V(x+f*12,G),ikF:V(x-f*12,G)},o));
+// 自動眨眼（s 錯開不同角色）、說話時嘴巴開合（第 k 句旁白期間）
+const blink=(t,s=0)=>{const q=((t+s)%3.3);return q<0.14?1-Math.abs(q-0.07)/0.07:0};
+const talk=(t,k=0)=>speaking(t,k)?0.3+0.35*Math.abs(Math.sin(t*15)):0;
+// 腳步聲事件（給 sfx()）：用同一組步態參數模擬，回傳 [[秒,'step'|'step_run',音量],...]
+const stepsOf=(o,t1,gain=0.5)=>{const ev=[];gait(t1,Object.assign({},o,{ev}));return ev.map(e=>[e[0],e[2]>230?'step_run':'step',gain])};
+
+// ---- 場景 ----
+// 《趕公車》九個鏡頭（風格 paper）。用 build_anim.py 組裝，函式庫：base＋stickman（見 07_火柴人動畫.md）
+const G=560, flat=()=>G, W=1280;
+const RC=(x,y,w,h,fill,stroke,par,rx=0,sw=4)=>{const r=sv('rect',{x,y,width:w,height:h,rx,'stroke-width':sw},par);r.style.fill=fill;r.style.stroke=stroke||'none';return r};
+const L=(x1,y1,x2,y2,col,w,par)=>{const l=sv('line',{x1,y1,x2,y2,'stroke-width':w,'stroke-linecap':'round'},par);l.style.stroke=col;return l};
+const txt=(s,x,y,fs,col,par)=>{const e=sv('text',{x,y,'font-size':fs,'font-weight':800,'text-anchor':'middle'},par);e.style.fill=col;e.style.fontFamily='TC';e.textContent=s;return e};
+const INK='#1f2937';
+// 時鐘（7:50）
+function clock(x,y,r,par){const g=sv('g',{},par);const c=sv('circle',{cx:x,cy:y,r,'stroke-width':5},g);c.style.fill='#fff';c.style.stroke=INK;
+  for(let i=0;i<12;i++){const a=i*30*D;L(x+Math.sin(a)*r*0.8,y-Math.cos(a)*r*0.8,x+Math.sin(a)*r*0.9,y-Math.cos(a)*r*0.9,INK,3,g)}
+  L(x,y,x+Math.sin(-60*D)*r*0.7,y-Math.cos(-60*D)*r*0.7,INK,4,g);L(x,y,x+Math.sin(235*D)*r*0.5,y-Math.cos(235*D)*r*0.5,'#dc2626',5,g);return g}
+// 街景（可平移的長街）：遠景房子（視差 0.5）＋近景路樹、路燈
+function street(par,x0,x1,seed=3){
+  const far=sv('g',{},par),near=sv('g',{},par),r=rng(seed);
+  for(let x=x0;x<x1;x+=170+r()*90){const h=120+r()*110,w=120+r()*60,col=['#e7dcc8','#d9e2ec','#eadfd3','#dfe7d8'][Math.floor(r()*4)];
+    RC(x,G-40-h,w,h,col,'#cbbfaa',far,4,3);const tri=sv('path',{d:`M${x-8} ${G-40-h} L${x+w/2} ${G-80-h} L${x+w+8} ${G-40-h} Z`},far);tri.style.fill='#c97b63';
+    for(let wy=G-30-h;wy<G-70;wy+=46)for(let wx=x+16;wx<x+w-30;wx+=40)RC(wx,wy,22,26,'#9cc3e6','#7aa',far,2,2);}
+  RC(x0-200,G-40,x1-x0+400,40,'#e9e4d8','none',par);
+  L(x0-200,G,x1+200,G,INK,3,par);
+  for(let x=x0+60;x<x1;x+=260+r()*160){if(r()<0.6){L(x,G,x,G-120,'#8b5e3c',10,near);const c=sv('circle',{cx:x,cy:G-150,r:46+r()*14},near);c.style.fill='#7bbf6a';}
+    else{L(x,G,x,G-210,'#6b7280',6,near);RC(x-14,G-226,28,14,'#6b7280','none',near,4);}}
+  return {far,near};
+}
+// 公車（往右開）：車身挖空窗戶與車門，裡面放 interior
+function bus(par,x0,sc=1,withDoor=true){
+  const g=sv('g',{},par),inner=sv('g',{},g),seat=sv('g',{},g),body=sv('g',{},g);
+  const X=v=>x0+v*sc,Y=v=>G-(G-v)*sc;
+  RC(X(10),Y(300),640*sc,230*sc,'#dde4ee','none',inner);
+  const win=[[60,330,110,80],[300,330,110,80],[430,330,110,80],[560,330,70,80]],door=withDoor?[[190,330,80,200]]:[];
+  let d=`M${X(0)} ${Y(318)} Q${X(0)} ${Y(300)} ${X(20)} ${Y(300)} L${X(620)} ${Y(300)} Q${X(660)} ${Y(300)} ${X(665)} ${Y(360)} L${X(670)} ${Y(520)} L${X(0)} ${Y(520)} Z`;
+  [...win,...door].forEach(([x,y,w,h])=>{d+=` M${X(x)} ${Y(y)} L${X(x+w)} ${Y(y)} L${X(x+w)} ${Y(y+h)} L${X(x)} ${Y(y+h)} Z`});
+  const b=sv('path',{d,'fill-rule':'evenodd','stroke-width':5},body);b.style.fill='#16a34a';b.style.stroke=INK;
+  RC(X(0),Y(440),670*sc,18*sc,'#facc15','none',body);
+  const sign=RC(X(560),Y(306),90*sc,22*sc,'#111827','none',body,3);const st=txt('8 學校',X(605),Y(323),16*sc,'#fbbf24',body);
+  let panel=null;if(withDoor){panel=RC(X(190),Y(330),80*sc,190*sc,'rgba(147,197,253,.55)',INK,body,2,3)}
+  const wh=[150,540].map(wx=>{const wg=sv('g',{},body);const c=sv('circle',{cx:X(wx),cy:G-30*sc,r:32*sc,'stroke-width':5},wg);c.style.fill='#374151';c.style.stroke=INK;
+    const hub=sv('circle',{cx:X(wx),cy:G-30*sc,r:12*sc},wg);hub.style.fill='#d1d5db';const sp=[0,1,2].map(i=>L(X(wx),G-30*sc,X(wx),G-30*sc-12*sc,'#6b7280',3,wg));return {wg,cx:X(wx),cy:G-30*sc}});
+  return {g,inner,seat,body,panel,wh,X,Y,spin(a){wh.forEach(w=>w.wg.setAttribute('transform',`rotate(${a} ${w.cx} ${w.cy})`))},door(p){if(panel)panel.setAttribute('transform',`translate(${-70*sc*p} 0)`)}};
+}
+
+const SCENES={
+  // ① 睡過頭
+  s1:{
+    build(){
+      RC(560,90,240,170,'#cfe6f7',INK,svg,6,5);L(680,90,680,260,INK,4);L(560,175,800,175,INK,4);
+      const cur=sv('path',{d:'M548 82 Q600 180 570 270 L548 270 Z'});cur.style.fill='#f6a5a5';
+      L(-600,G,1900,G,INK,3);RC(-600,G,2500,170,'#ece6d8','none');
+      RC(230,470,110,G-470,'#d4a373',INK,svg,4,4);this.clk=clock(285,425,30,svg);
+      RC(380,456,430,22,'#fff',INK,svg,8,4);RC(380,478,430,30,'#b08968',INK,svg,4,4);L(392,508,392,G,INK,8);L(798,508,798,G,INK,8);
+      const pil=sv('ellipse',{cx:450,cy:446,rx:42,ry:16,'stroke-width':4});pil.style.fill='#fff';pil.style.stroke=INK;
+      this.m=stickman({});
+      const bl=sv('path',{d:'M560 434 Q680 418 800 438 L806 476 L556 476 Z','stroke-width':4});bl.style.fill='#93c5fd';bl.style.stroke=INK;
+      this.z=[0,1,2].map(i=>txt('Z',0,0,28+i*8,'#6b7280'));
+      this.ring=[0,1].map(()=>txt('鈴！',0,0,30,'#dc2626'));
+      this.d=dust(svg);
+    },
+    pose(t){const c0=S(0).s,c1=S(0).e;
+      const sleep=pose({x:560,y:444,torso:-90*D,lN:[90*D,0],lF:[88*D,0],aN:[95*D,0],aF:[92*D,0],face:'sleep',blink:1});
+      return track(t,[[0,sleep],[1.3,sleep],[1.45,Object.assign({},sleep,{face:'shock',blink:0,mouth:0.4})],
+        [2.0,pose({x:560,y:444,torso:0,lN:[90*D,0],lF:[88*D,0],aN:[25*D,40*D],aF:[15*D,40*D],face:'shock',mouth:0.3})],
+        [c0+0.5,pose({x:560,y:444,torso:-0.18,lN:[90*D,0],lF:[88*D,0],aN:[178*D,0],aF:[170*D,0],face:'tired',mouth:0.9,blink:0.6})],
+        [c0+1.6,pose({x:560,y:444,torso:-0.18,lN:[90*D,0],lF:[88*D,0],aN:[178*D,0],aF:[170*D,0],face:'tired',mouth:0.9,blink:0.6})],
+        [c1-0.4,pose({x:560,y:444,torso:0,lN:[90*D,0],lF:[88*D,0],aN:[15*D,35*D],aF:[8*D,35*D],face:'neutral'})],
+        [c1,pose({x:560,y:444,torso:0.05,f:-1,lN:[90*D,0],lF:[88*D,0],aN:[15*D,35*D],aF:[8*D,35*D],face:'neutral'})],
+        [c1+0.3,pose({x:560,y:444,torso:0.05,f:-1,lN:[90*D,0],lF:[88*D,0],aN:[60*D,60*D],aF:[50*D,60*D],face:'shock',mouth:0.7,sweat:1})],
+        [c1+0.9,pose({x:580,y:440,torso:0.1,f:1,lN:[80*D,40*D],lF:[70*D,40*D],aN:[60*D,60*D],aF:[50*D,60*D],face:'shock',mouth:0.5,sweat:1})],
+        [c1+1.3,pose({x:760,y:400,torso:0.2,f:1,lN:[70*D,100*D],lF:[40*D,90*D],aN:[150*D,20*D],aF:[120*D,20*D],face:'grit',sweat:1})],
+        [c1+1.65,pose({x:900,y:G-STAND+20,torso:0.15,f:1,lN:[20*D,40*D],lF:[-10*D,40*D],aN:[40*D,40*D],aF:[-20*D,40*D],face:'grit',sweat:1})],
+        [c1+2.0,pose({x:905,y:G-STAND,f:1,face:'grit',sweat:1})]]);
+    },
+    draw(t){const c0=S(0).s,c1=S(0).e,p=this.pose(t);if(t>1.45)p.blink=Math.max(p.blink,blink(t));this.m.draw(p,t<S(0).e+0.9?456:G);
+      const ringing=t<1.95,sh=ringing?Math.sin(t*60)*8:0;this.clk.setAttribute('transform',`rotate(${sh} 285 425)`);
+      this.ring.forEach((e,i)=>{e.setAttribute('x',285+(i?55:-50)+Math.sin(t*40+i)*3);e.setAttribute('y',380-i*14);e.style.opacity=ringing&&t>0.2?1:0});
+      this.z.forEach((e,i)=>{const q=((t*0.6+i/3)%1);e.setAttribute('x',470+q*60+i*10);e.setAttribute('y',410-q*80);e.style.opacity=t<1.3?(1-q):0});
+      this.d(t,c1+1.65,900,G);
+      cam(t,[[0,{x:500,y:420,s:1.6}],[2.0,{x:540,y:400,s:1.4}],[c1,{x:560,y:400,s:1.35}],[c1+1.4,{x:760,y:420,s:1.3}]]);
+    },
+    sfx(){const c1=S(0).e;return [[0.1,'alarm',0.5],[c1+1.2,'whoosh',0.5],[c1+1.65,'land',0.7],[0,'amb_room',1]]}
+  },
+
+  // ② 拿書包
+  s2:{
+    o(){return {x0:430,f:1,ground:flat,t0:0,speed:t=>t<0.15?0:230*(1-pr(t,1.1,1.45)),prm:BLEND}},
+    build(){L(-600,G,1900,G,INK,3);RC(-600,G,2500,170,'#ece6d8','none');
+      clock(300,190,52,svg);RC(1080,300,110,G-300,'#f8f5ef',INK,svg,2,4);
+      this.door=RC(1084,304,102,G-304,'#c08457',INK,svg,2,4);this.knob=sv('circle',{cx:1100,cy:440,r:7});this.knob.style.fill=INK;
+      const g=gait(1.45,this.o());this.gx=g.x;this.bag=V(this.gx+78,G-22);
+      this.m=stickman({bag:'#f59e0b'});this.d=dust(svg);},
+    draw(t){const c0=S(0).s,gx=this.gx,yC=G-62,bag=this.bag,o=this.o();
+      const handle=V(bag.x,bag.y-26),top=V(gx+6,G-STAND-150),back=V(gx-20,G-STAND-60),rest=V(gx+8,G-STAND+12);
+      const crouch=h=>pose({x:gx,y:yC,torso:0.75,ikN:V(gx+22,G),ikF:V(gx-14,G),hN:h,hF:V(gx+40,G-40),face:'grit',sweat:1});
+      const stand=(h,o2={})=>pose(Object.assign({x:gx,y:G-STAND,ikN:V(gx+12,G),ikF:V(gx-12,G),hN:h,hF:V(gx-2,G-STAND+12),face:'grit',sweat:1},o2));
+      const g2=t=>gait(t,{x0:gx,f:1,ground:flat,t0:4.3,speed:tt=>tt<4.3?0:240*pr(tt,4.3,4.6),prm:BLEND});
+      const p=chain(t,[
+        [0,t=>gaitPose(gait(t,o),1,{face:'shock',sweat:1,mouth:0.3})],
+        [1.45,t=>track(t,[[1.45,crouch(V(gx+50,G-80))],[1.85,crouch(handle)]])],
+        [2.35,t=>track(t,[[2.35,crouch(handle)],[2.75,stand(top,{torso:-0.1})],[3.1,stand(back)],[3.35,stand(rest)]])],
+        [3.4,t=>track(t,[[3.4,stand(rest)],[3.7,stand(rest,{f:-1,face:'shock'})],[4.05,stand(rest,{f:-1,face:'shock'})],[4.3,stand(rest)]])],
+        [4.3,t=>gaitPose(g2(t),1,{face:'grit',sweat:1})]],0.3);
+      p.blink=blink(t,0.5);
+      let mode;
+      if(t<2.35)mode={free:bag,rot:0};else if(t<3.1)mode={hand:1,rot:(t-2.35)*480};
+      else{const q=t-3.1,g=t>4.3?g2(t):null;mode={swing:28*Math.exp(-4*q)*Math.sin(12*q)+(g?-6*Math.cos(4*Math.PI*g.ph):0)}}
+      this.m.draw(p,G,mode);
+      const op2=pr(t,4.6,5.0);this.door.setAttribute('transform',`translate(1084 0) scale(${1-0.85*op2} 1) translate(-1084 0)`);this.knob.style.opacity=1-op2;
+      this.d(t,1.45,gx,G);
+      cam(t,[[0,{x:560,y:420,s:1.35}],[1.5,{x:gx,y:440,s:1.55}],[3.4,{x:gx,y:440,s:1.55}],[4.0,{x:800,y:420,s:1.3}]]);
+    },
+    sfx(){const o=this.o();return [...stepsOf(o,1.45),[2.35,'grab',0.6],[2.6,'whoosh',0.5],[3.1,'thud',0.6],[4.7,'door',0.6],
+      ...stepsOf({x0:this.gx,f:1,ground:flat,t0:4.3,speed:tt=>tt<4.3?0:240*pr(tt,4.3,4.6),prm:BLEND},T_END()),[0,'amb_room',1]]}
+  },
+
+  // ③ 邊走邊看錶
+  s3:{
+    o(){return {x0:0,f:1,ground:flat,speed:()=>150,prm:BLEND}},
+    build(){this.st=street(svg,-700,2200,3);this.m=stickman({bag:'#f59e0b'});
+      this.watch=RC(-7,-5,14,10,'#e5e7eb',INK,this.m.extra,2,2);},
+    draw(t){const c0=S(0).s,c1=S(0).e,g=gait(t,this.o());
+      const w=pr(t,c0,c0+0.5)*(1-pr(t,c1+0.2,c1+0.7)),late=pr(t,T_END()-1.6,T_END()-1.2);
+      const p=gaitPose(g,1,{face:late>0.5?'shock':w>0.3?'worry':'neutral',sweat:late,mouth:late*0.4});
+      p.aN=[lerp(p.aN[0],70*D,w),lerp(p.aN[1],125*D,w)];p.head=0.3*w;p.blink=blink(t,1);
+      const k=this.m.draw(p,G,{swing:-6*Math.cos(4*Math.PI*g.ph)});
+      this.watch.setAttribute('transform',`translate(${k.hN.x} ${k.hN.y-6})`);
+      const cx=g.x+110;this.st.far.setAttribute('transform',`translate(${0.5*(cx-640)} 0)`);
+      cam(t,[[0,{x:cx,y:440,s:1.55}]]);
+    },
+    sfx(){return [...stepsOf(this.o(),T_END()),[T_END()-1.5,'horn',0.35],[0,'amb_street',1]]}
+  },
+
+  // ④ 公車來了，開跑
+  s4:{
+    o(){return {x0:0,f:1,ground:flat,speed:t=>t<0.7?150:t<1.0?lerp(150,40,pr(t,0.7,1.0)):lerp(40,330,pr(t,1.0,1.9)),prm:BLEND}},
+    build(){this.st=street(svg,-900,3200,5);this.b=bus(svg,0,0.82,false);this.m=stickman({bag:'#f59e0b'});this.ls=speedLines(svg);this.d=dust(svg)},
+    draw(t){const g=gait(t,this.o()),turn=pr(t,0.75,0.95)*(1-pr(t,1.25,1.45));
+      const p=gaitPose(g,1,{face:t<0.75?'neutral':t<1.5?'shock':'grit',sweat:t>0.75?1:0,mouth:t>0.75&&t<1.5?0.6:0});
+      p.f=1-2*turn;p.blink=blink(t,2);
+      const bx=-560+470*t;this.b.g.setAttribute('transform',`translate(${bx} -18)`);this.b.spin(t*600);
+      this.m.draw(p,G,{swing:-8*Math.cos(4*Math.PI*g.ph)});
+      this.ls(t,g.x,g.y,1,cl((g.v-240)/80));this.d(t,1.0,g.x,G);
+      const cx=g.x+170;this.st.far.setAttribute('transform',`translate(${0.5*(cx-640)} 0)`);
+      cam(t,[[0,{x:cx,y:430,s:1.3}]]);
+    },
+    sfx(){return [...stepsOf(this.o(),T_END(),0.6),[0.6,'horn',0.6],[0.9,'bus_pass',0.7],[0,'amb_street',1]]}
+  },
+
+  // ⑤ 跳過水坑
+  s5:{
+    J(){return S(0).e-0.35},
+    o(){return {x0:0,f:1,ground:flat,speed:()=>320,prm:BLEND}},
+    build(){this.st=street(svg,-900,3200,7);
+      const J=this.J(),xJ=gait(J,this.o()).x;this.xJ=xJ;this.px=xJ+105;
+      const pd=sv('ellipse',{cx:this.px,cy:G+6,rx:92,ry:14,'stroke-width':3});pd.style.fill='#7dd3fc';pd.style.stroke='#38bdf8';
+      this.rip=[0,1].map(()=>{const e=sv('ellipse',{cx:this.px,cy:G+6,rx:0,ry:0,fill:'none','stroke-width':2});e.style.stroke='#e0f2fe';return e});
+      this.m=stickman({bag:'#f59e0b'});this.ls=speedLines(svg);this.d=dust(svg);},
+    draw(t){const J=this.J(),xJ=this.xJ,air=0.62,xL=xJ+320*air,o=this.o();
+      const crouchY=G-STAND+24;
+      const g0=gait(J-0.12,o),fN=g0.feet[0].p,fF=g0.feet[1].p;
+      const g2=tt=>gait(tt,{x0:xL,f:1,ground:flat,t0:J+air,speed:t2=>lerp(120,310,pr(t2,J+air,J+air+0.4)),prm:BLEND});
+      const p=chain(t,[
+        [0,tt=>gaitPose(gait(tt,o),1,{face:'grit',sweat:1})],
+        [J-0.12,tt=>pose({x:lerp(g0.x,xJ,pr(tt,J-0.12,J)),y:crouchY,torso:0.45,ikN:V(fN.x,G),ikF:V(fF.x,G),aN:[-40*D,60*D],aF:[-30*D,60*D],face:'grit'})],
+        [J,tt=>{const q=cl((tt-J)/air);return pose({x:xJ+320*(tt-J),y:crouchY-170*Math.sin(Math.PI*q)+10*q,torso:0.25,
+          lN:[75*D,115*D],lF:[35*D,95*D],aN:[155*D,25*D],aF:[125*D,25*D],face:'smile',mouth:0.4})}],
+        [J+air,tt=>pose({x:xL+120*(tt-J-air),y:G-STAND+30*(1-pr(tt,J+air,J+air+0.3)),torso:0.35,ikN:V(xL+20,G),ikF:V(xL-18,G),aN:[50*D,50*D],aF:[-20*D,50*D],face:'smile'})],
+        [J+air+0.25,tt=>gaitPose(g2(tt),1,{face:'smile'})]],0.12);
+      p.blink=blink(t,1.5);
+      this.m.draw(p,G,{swing:t>J&&t<J+air?-18*Math.sin(Math.PI*(t-J)/air):-8*Math.cos(4*Math.PI*(t<J?gait(t,o).ph:0))});
+      this.ls(t,p.x,p.y,1,0.8);this.d(t,J+air,xL,G);
+      this.rip.forEach((e,i)=>{const q=((t*0.7+i*0.5)%1);e.setAttribute('rx',10+60*q);e.setAttribute('ry',2+8*q);e.style.opacity=1-q});
+      const cx=p.x+110;this.st.far.setAttribute('transform',`translate(${0.5*(cx-640)} 0)`);
+      cam(t,[[0,{x:cx,y:440,s:1.45}]]);
+    },
+    sfx(){const J=this.J();return [...stepsOf(this.o(),J-0.12,0.6),[J,'whoosh',0.7],[J+0.62,'land',0.8],
+      ...stepsOf({x0:this.xJ+198.4,f:1,ground:flat,t0:J+0.62,speed:t2=>lerp(120,310,pr(t2,J+0.62,J+1.02)),prm:BLEND},T_END(),0.6),[0,'amb_street',1]]}
+  },
+
+  // ⑥ 跌倒、爬起來
+  s6:{
+    tr:0.55,
+    o(){return {x0:0,f:1,ground:flat,speed:()=>320,prm:BLEND}},
+    build(){this.st=street(svg,-900,2400,9);const g=gait(this.tr,this.o());this.X=g.x;
+      const stn=sv('path',{d:`M${g.feet[0].p.x+30} ${G} q6 -16 20 -14 q12 2 14 14 Z`,'stroke-width':3});stn.style.fill='#9ca3af';stn.style.stroke=INK;
+      this.m=stickman({bag:'#f59e0b'});this.d=dust(svg);this.d2=dust(svg);
+      this.stars=[0,1,2].map(()=>txt('★',0,0,22,'#f59e0b'));},
+    draw(t){const tr=this.tr,X=this.X,o=this.o();
+      const lim=tt=>gait(tt,{x0:X+150,f:1,ground:flat,t0:tr+5.0,speed:tt2=>tt2<tr+5?0:95*pr(tt2,tr+5,tr+5.4),prm:WALK});
+      const pat=Math.sin((t-tr-4.0)*14);
+      const p=chain(t,[
+        [0,tt=>gaitPose(gait(tt,o),1,{face:'smile'})],
+        [tr,tt=>track(tt,[[tr,gaitPose(gait(tr,o),1,{face:'smile'})],
+          [tr+0.25,pose({x:X+70,y:G-STAND+5,torso:0.95,aN:[110*D,10*D],aF:[95*D,20*D],lN:[-40*D,30*D],lF:[35*D,60*D],face:'shock',mouth:0.7})],
+          [tr+0.5,pose({x:X+125,y:G-55,torso:1.35,hN:V(X+215,G-4),hF:V(X+200,G-4),lN:[-75*D,10*D],lF:[-60*D,30*D],face:'shock',mouth:0.7})],
+          [tr+0.72,pose({x:X+140,y:G-14,torso:1.57,hN:V(X+232,G-4),hF:V(X+220,G-4),lN:[-90*D,0],lF:[-88*D,8*D],face:'grit',blink:0.6})],
+          [tr+2.0,pose({x:X+140,y:G-14,torso:1.57,hN:V(X+232,G-4),hF:V(X+220,G-4),lN:[-90*D,0],lF:[-88*D,8*D],face:'grit',blink:0.6})],
+          [tr+2.6,pose({x:X+132,y:G-50,torso:0.6,hN:V(X+190,G-4),hF:V(X+176,G-4),lN:[0,92*D],lF:[-5*D,92*D],face:'tired'})],
+          [tr+3.3,pose({x:X+136,y:G-52,torso:0.08,hN:V(X+150,G-50),hF:V(X+120,G-50),lN:[85*D,85*D],lF:[0,92*D],face:'tired'})],
+          [tr+3.9,standAt(X+142,1,{hN:V(X+150,G-STAND+12),hF:V(X+134,G-STAND+12),face:'tired',sweat:0.8})]])],
+        [tr+4.0,tt=>standAt(X+142,1,{hN:V(X+152,G-STAND+4+10*Math.sin((tt-tr-4)*14)),hF:V(X+128,G-STAND-20+8*Math.cos((tt-tr-4)*14)),face:'tired',sweat:0.8,torso:0.1})],
+        [tr+5.0,tt=>{const g=lim(tt),pp=gaitPose(g,1,{face:'tired',sweat:0.6,torso:0.15});pp.y+=7*Math.max(0,Math.sin(2*Math.PI*(g.ph+0.5)));return pp}]],0.25);
+      p.blink=Math.max(p.blink,blink(t,0.7));
+      this.m.draw(p,G,{swing:t<tr?-8*Math.cos(4*Math.PI*gait(t,o).ph):6*Math.sin(t*5)*Math.exp(-(t-tr))});
+      this.d(t,tr+0.65,X+180,G);this.d2(t,tr+4.1,X+142,G-60);
+      this.stars.forEach((s,i)=>{const a=t*4+i*2.1,on=t>tr+0.8&&t<tr+2.3;s.setAttribute('x',X+250+Math.cos(a)*30);s.setAttribute('y',G-40+Math.sin(a)*10);s.style.opacity=on?1:0});
+      const cx=t<tr?gait(t,o).x+150:X+170;this.st.far.setAttribute('transform',`translate(${0.5*(cx-640)} 0)`);
+      cam(t,[[0,{x:gait(0,o).x+120,y:440,s:1.45}],[tr,{x:gait(tr,o).x+120,y:440,s:1.45}],[tr+0.8,{x:X+180,y:470,s:1.7}],[tr+3.6,{x:X+170,y:450,s:1.5}],[tr+6,{x:X+300,y:440,s:1.45}]]);
+    },
+    sfx(){const tr=this.tr,X=this.X;return [...stepsOf(this.o(),tr,0.6),[tr,'trip',0.6],[tr+0.65,'thud',0.9],[tr+0.9,'dizzy',0.35],
+      [tr+4.05,'pat',0.5],[tr+4.5,'pat',0.5],[tr+4.95,'pat',0.5],
+      ...stepsOf({x0:X+150,f:1,ground:flat,t0:tr+5,speed:t2=>t2<tr+5?0:95*pr(t2,tr+5,tr+5.4),prm:WALK},T_END(),0.45),[0,'amb_street',1]]}
+  },
+
+  // ⑦ 阿華在公車站
+  s7:{
+    o(){return {x0:-80,f:1,ground:flat,speed:()=>76,prm:WALK}},
+    build(){this.st=street(svg,-600,2200,11);L(470,G,470,G-200,'#6b7280',6);RC(440,G-250,60,50,'#2563eb',INK,svg,6,3);txt('站',470,G-216,26,'#fff');
+      this.b=bus(svg,560,1);this.b.door(1);
+      this.m=stickman({bag:'#f59e0b'});this.a=stickman({body:'#1e3a8a',far:'#93c5fd',hat:'#ef4444',tuft:false});},
+    draw(t){const g=gait(t,this.o());const p=gaitPose(g,1,{face:t<S(0).e?'worry':'smile',sweat:0.6,torso:0.12});
+      p.y+=7*Math.max(0,Math.sin(2*Math.PI*(g.ph+0.5)));p.blink=blink(t,0.3);
+      this.m.draw(p,G,{swing:-5*Math.cos(4*Math.PI*g.ph)});
+      const wv=Math.sin(t*9);
+      this.a.draw(standAt(712,-1,{aN:[165*D,(25+25*wv)*D],hF:V(762,G-150),face:speaking(t,0)?'worry':'smile',mouth:talk(t),blink:blink(t,1.2),torso:0.05}),G);
+      cam(t,[[0,{x:500,y:430,s:1.25}],[T_END(),{x:600,y:440,s:1.4}]]);
+    },
+    sfx(){return [...stepsOf(this.o(),T_END(),0.4),[0,'amb_bus',1]]}
+  },
+
+  // ⑧ 擊掌、喘氣
+  s8:{
+    build(){this.st=street(svg,-600,2200,11);L(470,G,470,G-200,'#6b7280',6);RC(440,G-250,60,50,'#2563eb',INK,svg,6,3);txt('站',470,G-216,26,'#fff');
+      this.b=bus(svg,560,1);this.b.door(1);
+      this.m=stickman({bag:'#f59e0b'});this.a=stickman({body:'#1e3a8a',far:'#93c5fd',hat:'#ef4444',tuft:false});
+      this.fx=sv('g',{});this.rays=[...Array(8)].map(()=>L(0,0,0,0,'#f59e0b',5,this.fx));this.pa=txt('啪！',0,0,40,'#dc2626',this.fx);},
+    draw(t){const xm=560,xa=690,M=V(625,G-STAND-108),hit=1.3;
+      const rM=V(xm+8,G-STAND+12),rA=V(xa-8,G-STAND+12);
+      const br=Math.sin(t*2*Math.PI*1.4);
+      const bend=(o={})=>standAt(xm,1,Object.assign({y:G-STAND+14,torso:0.8+0.04*br,ikN:V(xm+16,G),ikF:V(xm-14,G),hN:V(xm+36,G-46),hF:V(xm+22,G-50),face:'tired',mouth:0.45+0.25*br,sweat:1},o));
+      const pm=track(t,[[0,standAt(xm,1,{hN:rM,hF:V(xm-4,G-STAND+12),face:'tired',sweat:1})],[0.6,standAt(xm,1,{hN:V(xm+30,G-STAND-60),face:'smile'})],
+        [hit,standAt(xm,1,{hN:M,hF:V(xm-4,G-STAND+12),face:'smile',torso:-0.05})],[hit+0.4,standAt(xm,1,{hN:M,face:'smile'})],[2.2,bend()],[9,bend()]]);
+      if(t>2.2){const b=bend();pm.torso=b.torso;pm.mouth=b.mouth}
+      pm.blink=blink(t,0.4);
+      const back=V(xm-10,G-STAND-50);
+      const pa=track(t,[[0,standAt(xa,-1,{hN:rA,face:'smile'})],[0.6,standAt(xa,-1,{hN:V(xa-30,G-STAND-60),face:'smile'})],[hit,standAt(xa,-1,{hN:M,face:'smile',torso:-0.05})],
+        [hit+0.4,standAt(xa,-1,{hN:M,face:'smile'})],[2.2,standAt(xa,-1,{hN:rA,face:'smile'})],[4.2,standAt(xa,-1,{hN:rA,face:'smile'})],[4.6,standAt(xa-20,-1,{hN:back,face:'smile',torso:0.2})]]);
+      if(t>4.6&&t<5.8)pa.hN=V(back.x,back.y-10*Math.abs(Math.sin((t-4.6)*9)));
+      pa.blink=blink(t,1.7);pa.mouth=t>hit&&t<2.0?0.4:0;
+      this.m.draw(pm,G);this.a.draw(pa,G);
+      const q=(t-hit)/0.35;this.fx.style.opacity=q>0&&q<1?1-q:0;
+      this.rays.forEach((l,i)=>{const a=i*Math.PI/4,r0=20+30*q,r1=40+50*q;l.setAttribute('x1',M.x+Math.cos(a)*r0);l.setAttribute('y1',M.y+Math.sin(a)*r0);l.setAttribute('x2',M.x+Math.cos(a)*r1);l.setAttribute('y2',M.y+Math.sin(a)*r1)});
+      this.pa.setAttribute('x',M.x);this.pa.setAttribute('y',M.y-60);
+      cam(t,[[0,{x:620,y:440,s:1.35}],[hit-0.3,{x:625,y:390,s:1.6}],[hit+0.6,{x:625,y:390,s:1.6}],[2.4,{x:620,y:450,s:1.45}]]);
+    },
+    sfx(){return [[1.3,'clap',0.9],[2.6,'pant',0.4],[4.75,'pat',0.5],[5.1,'pat',0.5],[5.45,'pat',0.5],[0,'amb_bus',1]]}
+  },
+
+  // ⑨ 上車、公車開走
+  s9:{
+    gr(x){return x<790?G:x<820?G-22:G-44},
+    build(){this.st=street(svg,-600,3400,11);L(690,G,690,G-200,'#6b7280',6);RC(660,G-250,60,50,'#2563eb',INK,svg,6,3);txt('站',690,G-216,26,'#fff');
+      this.b=bus(svg,600,1);this.b.door(1);RC(790,G-22,80,22,'#9ca3af',INK,this.b.inner,0,3);RC(820,G-44,50,22,'#9ca3af',INK,this.b.inner,0,3);
+      // 坐在窗邊的兩人（在車身後面，窗戶露出上半身）
+      this.sm=stickman({bag:'#f59e0b'});this.sa=stickman({body:'#1e3a8a',far:'#93c5fd',hat:'#ef4444',tuft:false});
+      this.b.seat.appendChild(this.sm.g);this.b.seat.appendChild(this.sa.g);
+      this.m=stickman({bag:'#f59e0b'});this.a=stickman({body:'#1e3a8a',far:'#93c5fd',hat:'#ef4444',tuft:false});
+      this.puff=[0,1,2,3].map(()=>{const c=sv('circle',{r:0});c.style.fill='rgba(107,114,128,.35)';return c});
+      this.end=txt('完',640,200,64,INK);},
+    draw(t){const c0=S(0).s,TT=T_END(),gr=x=>this.gr(x);
+      const ga=gait(t,{x0:700,f:1,ground:gr,speed:tt=>tt<1.4?150:0,prm:WALK}),gm=gait(t,{x0:540,f:1,ground:gr,t0:0,speed:tt=>tt<0.5?0:tt<2.7?150:0,prm:WALK});
+      const pa=gaitPose(ga,1,{face:'smile',blink:blink(t,1)}),pm=gaitPose(gm,1,{face:'smile',sweat:0.4,blink:blink(t,0.2)});
+      this.a.draw(pa,gr(ga.x));this.m.draw(pm,gr(gm.x),{swing:-5*Math.cos(4*Math.PI*gm.ph)});
+      this.a.g.style.opacity=1-pr(t,0.85,1.15);this.m.g.style.opacity=1-pr(t,2.2,2.5);
+      // 坐下的兩人
+      const sit=(x,o)=>pose(Object.assign({x,y:G-95,f:1,lN:[90*D,90*D],lF:[88*D,90*D],aN:[30*D,60*D],aF:[20*D,60*D]},o));
+      const sleepy=pr(t,c0+0.3,c0+1.2);
+      this.sm.draw(sit(this.b.X(345),{face:sleepy>0.5?'tired':'smile',blink:Math.max(0.75*sleepy,blink(t,0.2)),head:0.35*sleepy,mouth:sleepy*0.6*Math.max(0,Math.sin((t-c0)*2))}),2000);
+      this.sa.draw(sit(this.b.X(485),{face:'smile',blink:blink(t,1.1)}),2000);
+      this.b.seat.style.opacity=pr(t,2.6,3.0);this.b.door(1-pr(t,2.9,3.3));
+      const go=4.4,dx=t<go?0:0.5*230*(t-go)*(t-go);this.b.g.setAttribute('transform',`translate(${dx} 0)`);this.b.spin(dx/32/D);
+      this.puff.forEach((c,i)=>{const q=((t-go)*1.2+i*0.25)%1;const on=t>go;c.setAttribute('cx',this.b.X(-10)+dx-q*60);c.setAttribute('cy',G-30-q*30);c.setAttribute('r',6+18*q);c.style.opacity=on?(1-q)*0.9:0});
+      this.end.style.opacity=pr(t,TT-1.3,TT-0.8);
+      cam(t,[[0,{x:720,y:440,s:1.35}],[2.6,{x:840,y:400,s:1.45}],[go,{x:840,y:400,s:1.45}],[go+2.5,{x:640,y:380,s:1.0}]]);
+    },
+    sfx(){const go=4.4,TT=T_END();return [...stepsOf({x0:700,f:1,ground:x=>this.gr(x),speed:tt=>tt<1.4?150:0,prm:WALK},1.4,0.4),
+      ...stepsOf({x0:540,f:1,ground:x=>this.gr(x),speed:tt=>tt<0.5?0:tt<2.7?150:0,prm:WALK},2.7,0.45),[2.9,'door',0.6],[go,'bus_go',0.9],[0,'amb_street',1]]}
+  },
+};
+
+const sc=SCENES[SCENE]||SCENES[Object.keys(SCENES)[0]]; sc.build();
+window.setT=t=>sc.draw(t);
+window.SFX=()=>sc.sfx?sc.sfx():[];
+setT(0);
+</script></body></html>
