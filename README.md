@@ -18,7 +18,7 @@
 | 5 | [04_輸出與驗收.md](04_輸出與驗收.md) | 組裝、編碼規格、自動驗收、人工試聽清單、交付 |
 | 6 | [05_純動畫路線.md](05_純動畫路線.md) | **不用 Flow**：全片程式動畫＋TTS／自己錄音，字卡取代真人出鏡 |
 | 範本 | [範本/](範本/) | 腳本範本、分鏡表範本、project.json 範本、動畫 HTML 範本 |
-| 工具 | [工具/](工具/) | `new_project.py`、`receive.py`、`make_anim.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
+| 工具 | [工具/](工具/) | `new_project.py`、`receive.py`、`style_preview.py`、`make_anim.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
 | 範例 | [範例/UVa10327/](範例/UVa10327/) | 完整專案（腳本、旁白、講師影片、動畫 HTML、project.json），可直接重建成品 |
 | 範例 | [範例/純動畫_UVa10327/](範例/純動畫_UVa10327/) | 同一題的純動畫版（不用 Flow，TTS 旁白） |
 
@@ -101,7 +101,7 @@ git 顯示中文檔名為亂碼時：`git config core.quotepath false`。
 | --- | --- |
 | 人物出鏡、說話 | Flow 影片（每鏡 ≤ 8 秒）；不用 Flow 時改成動畫字卡（見 05） |
 | 旁白、配音、補錄台詞 | Flow「語音試聽」（不扣點）；或 `工具/tts.py`（edge-tts）、自己錄音 |
-| 解說動畫（陣列、公式、程式碼逐行反白） | HTML 動畫 → `make_anim.py`，時間點跟著旁白長度走 |
+| 解說動畫（陣列、公式、程式碼逐行反白） | HTML 動畫 → `make_anim.py`，時間點跟著旁白長度走；6 套視覺風格（紙本、黑板、科技、雜誌、漫畫、藍圖）每支片依主題選，`style_preview.py` 出樣張（[docs/風格樣張.png](docs/風格樣張.png)） |
 | 流程圖 | Archify（選用）或同一套 HTML 動畫 |
 | 手機／筆電上的 App 畫面 | 實際前端截圖或錄屏，追蹤貼到影片裡的螢幕，或做全螢幕插入 |
 | 字卡（「隔天下午」、片尾） | HTML 動畫或圖片轉影片 |

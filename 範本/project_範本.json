@@ -8,6 +8,7 @@
  "target_seconds": 120,
  "tolerance_seconds": 10,
  "anim_html": "動畫/anim.html",
+ "style": "paper",
  "build_dir": "build",
  "output_dir": "成品",
  "browser_channel": null,

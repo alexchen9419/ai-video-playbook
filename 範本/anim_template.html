@@ -1,59 +1,212 @@
 <!doctype html>
 <!--
 動畫範本。合約（make_anim.py 依此呼叫，不可改）：
-  1. 網址參數 ?scene=<段落id>&cues=<JSON 陣列 [[開始秒,結束秒], ...]>，第 k 組是第 k 句旁白的說話區間。
+  1. 網址參數 ?scene=<段落id>&cues=<JSON 陣列 [[開始秒,結束秒], ...]>，第 k 組是第 k 句旁白的說話區間；
+     另有 &style=<風格>（project.json 的 "style"，段落可用自己的 "style" 覆蓋）。
   2. 全域函式 window.setT(t)：把畫面畫成第 t 秒的樣子。必須是「純函式」——同一個 t 永遠畫出同一張圖，
      不能用 setTimeout、CSS transition/animation、Date.now()、Math.random()（要亂數就用固定種子）。
   3. 畫面固定 1280×720，背景不透明。字型用本機檔案（@font-face url(file:///...)），不要連網路。
 做法：每個 scene 是一個 { build(), draw(t) }；build 建立 DOM，draw 依 t 與 CUES 設定透明度／位置。
 動畫重點跟著旁白走：第 k 句講到什麼，就在 S(k).s 附近讓它出現、在講的期間反白。
+
+風格：STYLES 裡每一套都有自己的配色、字型、裝飾背景、進場動作（enter）與字卡版型。
+  - 顏色一律用 var(--bg) var(--fg) var(--acc) 等變數，不要寫死色碼，換風格才會整套跟著換。
+  - 可以改現有風格的數值，或照格式新增一套；預覽全部風格：python 工具/style_preview.py
+  - 同一支片內也要有變化：字卡、條列、大特寫輪流用，並用 cam() 推近、平移（見 05_純動畫路線.md「畫面變化」）。
 -->
 <html><head><meta charset="utf-8">
 <style>
 @font-face{font-family:TC;src:url("file:///C:/Windows/Fonts/NotoSansTC-VF.ttf"),url("file:///C:/Windows/Fonts/msjh.ttc");}
-html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#f6f4ee;font-family:TC,sans-serif;color:#1f2937}
+@font-face{font-family:SERIF;src:url("file:///C:/Windows/Fonts/NotoSerifTC-VF.ttf"),url("file:///C:/Windows/Fonts/mingliu.ttc");}
+@font-face{font-family:KAI;src:url("file:///C:/Windows/Fonts/kaiu.ttf");}
+@font-face{font-family:MONO;src:url("file:///C:/Windows/Fonts/consola.ttf");}
+@font-face{font-family:LAT;src:url("file:///C:/Windows/Fonts/bahnschrift.ttf");}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--fg)}
+#deco,#stage{position:absolute;left:0;top:0;width:1280px;height:720px}
+#stage{transform-origin:0 0}
 .abs{position:absolute}
-.title{font-size:56px;font-weight:800}
-.sub{font-size:28px;color:#6b7280;font-weight:600}
-.bul{font-size:36px;font-weight:600;line-height:1.5;padding:6px 18px;border-radius:12px}
-.bul.hl{background:#fef3c7}
-.bul b{color:#dc2626}
+.title{font-family:var(--head);font-size:56px;font-weight:800}
+.sub{font-size:28px;color:var(--mute);font-weight:600}
+.tag{display:inline-block;font-size:20px;font-weight:700;padding:4px 14px;background:var(--fg);color:var(--bg);border-radius:var(--r)}
+.bul{font-size:36px;font-weight:600;line-height:1.5;padding:6px 18px;border-radius:var(--r)}
+.bul.hl{background:var(--hl)}
+b,.acc{color:var(--acc)} .acc2{color:var(--acc2)}
+.box{width:120px;height:120px;display:flex;align-items:center;justify-content:center;font:700 64px var(--num);
+  background:var(--card);border:var(--bw) solid var(--acc2);border-radius:var(--r);box-shadow:var(--shadow);color:var(--fg)}
+.box.on{border-color:var(--acc);color:var(--acc)}
+.card{width:1280px;text-align:center}
+.card .main{font-family:var(--head);font-size:84px;font-weight:900;line-height:1.25}
+.card .sub{margin-top:18px}
+/* ---- 各風格的版型差異（只寫跟預設不同的地方） ---- */
+body.s-chalk .title,body.s-chalk .card .main{font-weight:400;letter-spacing:2px}
+body.s-chalk .tag{background:transparent;color:var(--acc);border:2px dashed var(--acc)}
+body.s-chalk .box{background:transparent;border-style:dashed}
+body.s-neon .title,body.s-neon .card .main{text-shadow:0 0 18px var(--acc)}
+body.s-neon .box.on{box-shadow:0 0 24px var(--acc)}
+body.s-neon .tag{background:transparent;color:var(--acc);border:1px solid var(--acc);font-family:MONO}
+body.s-editorial .card{text-align:left;left:110px!important;width:1060px}
+body.s-editorial .card .main{font-size:104px;line-height:1.1}
+body.s-editorial .card .sub{border-top:6px solid var(--fg);padding-top:16px;width:60%}
+body.s-editorial .tag{background:var(--acc);color:#fff;border-radius:0}
+body.s-pop .card .main{transform:rotate(-2deg)}
+body.s-pop .tag{border:3px solid #111;background:#fff;color:#111;box-shadow:4px 4px 0 #111}
+body.s-pop .bul.hl{background:#fff;box-shadow:5px 5px 0 #111;border:3px solid #111}
+body.s-chalk .bul::before{content:"— ";color:var(--acc2)}
+body.s-neon .bul::before{content:"› ";color:var(--acc);font-family:MONO}
+body.s-editorial .bul{border-left:8px solid transparent;border-radius:0;padding-left:22px}
+body.s-editorial .bul.hl{border-left-color:var(--acc);background:transparent}
+body.s-editorial .title{font-size:72px}
+body.s-pop .bul{border:3px solid transparent}
+body.s-blueprint .box{background:transparent}
+body.s-blueprint .bul{border:1px dashed transparent}
+body.s-blueprint .bul.hl{border-color:var(--acc);background:transparent}
+body.s-blueprint .tag{background:transparent;color:var(--acc);border:1px solid var(--fg);font-family:MONO;letter-spacing:3px}
 </style></head><body>
-<div id="root"></div>
+<div id="deco"></div><div id="stage"><div id="root"></div></div>
 <script>
 const Q=new URLSearchParams(location.search);
 const SCENE=Q.get('scene')||'demo';
 const CUES=JSON.parse(Q.get('cues')||'[[0.8,4],[4.5,8],[8.5,12]]');
-const R=document.getElementById('root');
+const R=document.getElementById('root'), STAGE=document.getElementById('stage'), DECO=document.getElementById('deco');
+
+// ---- 風格 ----
+// motion：rise 上浮｜wipe 粉筆由左寫出｜pop 放大彈出｜slide 由左滑入｜bounce 誇張回彈｜draw 描線展開
+const STYLES={
+  paper:    {name:'紙本簡報', bg:'#f6f4ee',fg:'#1f2937',mute:'#6b7280',acc:'#dc2626',acc2:'#2563eb',hl:'#fef3c7',card:'#fff',
+             font:'TC',head:'TC',num:'TC',r:'12px',bw:'3px',shadow:'none',motion:'rise',deco:'none'},
+  chalk:    {name:'黑板粉筆', bg:'#25392f',fg:'#f3f0e4',mute:'#b8c4b6',acc:'#ffd866',acc2:'#f5a9bc',hl:'rgba(255,216,102,.16)',card:'transparent',
+             font:'TC',head:'KAI',num:'KAI',r:'6px',bw:'3px',shadow:'none',motion:'wipe',deco:'chalk'},
+  neon:     {name:'深色科技', bg:'#0a0f1f',fg:'#e6f1ff',mute:'#7f8fb0',acc:'#22d3ee',acc2:'#a78bfa',hl:'rgba(34,211,238,.14)',card:'#111a33',
+             font:'TC',head:'TC',num:'MONO',r:'10px',bw:'2px',shadow:'0 0 0 1px rgba(255,255,255,.04)',motion:'pop',deco:'grid'},
+  editorial:{name:'雜誌編排', bg:'#fbfaf7',fg:'#111111',mute:'#555555',acc:'#ff4f1f',acc2:'#111111',hl:'#ffe1d4',card:'#fff',
+             font:'TC',head:'SERIF',num:'SERIF',r:'0',bw:'4px',shadow:'none',motion:'slide',deco:'rule'},
+  pop:      {name:'活潑漫畫', bg:'#ffd23f',fg:'#111111',mute:'#3a3a3a',acc:'#e63964',acc2:'#1f6fb2',hl:'#fff',card:'#fff',
+             font:'TC',head:'TC',num:'LAT',r:'18px',bw:'4px',shadow:'6px 6px 0 #111',motion:'bounce',deco:'dots'},
+  blueprint:{name:'工程藍圖', bg:'#0f3d6e',fg:'#eaf4ff',mute:'#9cc3e6',acc:'#ffcf5c',acc2:'#7fd1ff',hl:'rgba(255,207,92,.16)',card:'transparent',
+             font:'TC',head:'TC',num:'MONO',r:'0',bw:'2px',shadow:'none',motion:'draw',deco:'blueprint'},
+};
+const STYLE_ID=STYLES[Q.get('style')]?Q.get('style'):'paper', ST=STYLES[STYLE_ID];
+document.body.classList.add('s-'+STYLE_ID);
+for(const k of ['bg','fg','mute','acc','acc2','hl','card','r','bw','shadow']) document.documentElement.style.setProperty('--'+k,ST[k]);
+for(const k of ['font','head','num']) document.documentElement.style.setProperty('--'+k,ST[k]+',TC,sans-serif');
+// 裝飾背景：只用 CSS 漸層，固定不動，不會影響「純函式」
+DECO.style.background={
+  none:'none',
+  chalk:'radial-gradient(ellipse at 20% 30%,rgba(255,255,255,.06),transparent 45%),radial-gradient(ellipse at 80% 75%,rgba(255,255,255,.05),transparent 40%)',
+  grid:'linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px) 0 0/40px 40px',
+  rule:'linear-gradient(var(--fg),var(--fg)) 0 0/100% 10px no-repeat',
+  dots:'radial-gradient(rgba(0,0,0,.12) 2px,transparent 2.5px) 0 0/22px 22px',
+  blueprint:'linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/16px 16px',
+}[ST.deco];
+
 // ---- 共用小工具 ----
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ez=x=>{x=cl(x);return x*x*(3-2*x)};                 // smoothstep
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};  // 會超過 1 再回來
 const pr=(t,a,b)=>ez((t-a)/(b-a));                         // t 在 a→b 之間的進度 0..1
 function el(tag,cls,html,par){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(par||R).appendChild(e);return e}
 function at(e,x,y){e.style.left=x+'px';e.style.top=y+'px';return e}
 function op(e,v){e.style.opacity=v;e.style.visibility=v<=0.001?'hidden':'visible'}
-function rise(e,t,t0,d=0.5,dy=24){const p=pr(t,t0,t0+d);op(e,p);e.style.transform=`translateY(${(1-p)*dy}px)`}
 function S(k){const c=CUES[Math.min(k,CUES.length-1)];return {s:c[0],e:c[1],f:x=>c[0]+x*(c[1]-c[0])}}  // 第 k 句；f(0.5)=講到一半
 const speaking=(t,k)=>t>=S(k).s-0.1&&t<=S(k).e+0.2;
 
+// 進場：動作依風格不同（e 不要再自己設 transform，要位移請包一層 div）
+function enter(e,t,t0,d=0.55){
+  const x=(t-t0)/d, p=ez(x);
+  e.style.clipPath=''; e.style.transform='';
+  switch(ST.motion){
+    case 'wipe':  op(e,cl(x*4)); e.style.clipPath=`inset(0 ${(1-p)*100}% 0 0)`; break;
+    case 'pop':   op(e,p); e.style.transform=`scale(${0.82+0.18*back(x)})`; break;
+    case 'slide': op(e,p); e.style.transform=`translateX(${(1-p)*-70}px)`; e.style.clipPath=`inset(0 0 0 ${(1-p)*30}%)`; break;
+    case 'bounce':op(e,cl(x*3)); e.style.transform=`scale(${back(x)}) rotate(${(1-p)*-6}deg)`; break;
+    case 'draw':  op(e,cl(x*2)); e.style.clipPath=`inset(0 ${(1-p)*100}% ${(1-p)*60}% 0)`; break;
+    default:      op(e,p); e.style.transform=`translateY(${(1-p)*24}px)`;
+  }
+}
+const rise=enter;  // 舊名稱相容
+
+// 鏡頭：keys=[[秒,{x,y,s}],...]，(x,y) 是畫面要對準的點（stage 座標），s 是放大倍率。兩個關鍵格之間平滑移動。
+function cam(t,keys){
+  let a=keys[0],b=keys[0];
+  for(const k of keys){if(k[0]<=t)a=k;if(k[0]>=t){b=k;break}}
+  const p=a===b?0:pr(t,a[0],b[0]), v=n=>a[1][n]+(b[1][n]-a[1][n])*p;
+  STAGE.style.transform=`translate(640px,360px) scale(${v('s')}) translate(${-v('x')}px,${-v('y')}px)`;
+}
+
+// 字卡：標籤 → 主標（第 k 句開始時）→ 副標（講到一半），講話期間慢速推近；版型依風格不同
+function card(tag,main,sub){
+  const w=at(el('div','abs card'),0,0);
+  const g=el('div','',`<span class="tag">${tag}</span>`,w), m=el('div','main',main,w), s=el('div','sub',sub,w);
+  return {w,draw(t,k=0){
+    const h=w.offsetHeight; w.style.top=(330-h/2)+'px';
+    enter(g,t,Math.max(0,S(k).s-0.6),0.4); enter(m,t,S(k).s,0.6); enter(s,t,S(k).f(0.5),0.5);
+    cam(t,[[0,{x:640,y:360,s:1}],[S(k).e+0.5,{x:640,y:360,s:1.03}]]);
+  }};
+}
+
+// 方塊列：數字方塊置中排一列，回傳每個方塊的中心點（畫弧線用）
+function boxes(vals,cx,cy,gap=48,w=150){
+  const n=vals.length,x0=cx-(n*w+(n-1)*gap)/2;
+  return vals.map((v,i)=>{const e=at(el('div','abs box',v),x0+i*(w+gap),cy-w/2);
+    e.style.width=e.style.height=w+'px';e.style.fontSize=Math.round(w*0.52)+'px';
+    return {e,x:x0+i*(w+gap)+w/2,y:cy,w}});
+}
+// 弧線（SVG，依進度 p 從頭畫到尾）
+const SVGNS='http://www.w3.org/2000/svg';
+const svg=(()=>{const s=document.createElementNS(SVGNS,'svg');s.setAttribute('width',1280);s.setAttribute('height',720);s.style.position='absolute';s.style.left=s.style.top=0;s.style.overflow='visible';R.appendChild(s);return s})();
+function arc(a,b,hgt){
+  const p=document.createElementNS(SVGNS,'path');
+  const top=a.y-(a.w||120)/2-4;
+  p.setAttribute('d',`M${a.x} ${top} C${a.x} ${top-hgt},${b.x} ${top-hgt},${b.x} ${top}`);
+  p.setAttribute('fill','none');p.style.stroke='var(--acc)';p.setAttribute('stroke-width',6);p.setAttribute('stroke-linecap','round');
+  svg.appendChild(p);const L=p.getTotalLength();p.style.strokeDasharray=L;
+  return v=>{p.style.strokeDashoffset=L*(1-cl(v));p.style.opacity=v>0?1:0};
+}
+
 // ---- 場景 ----
+// 三種版面示範：字卡（card）、條列（list）、大特寫＋鏡頭推近（focus）。一支片裡輪流用，不要每段都同一種。
 const SCENES={
-  demo:{
+  card:{
+    build(){this.c=card('第一段','標題放這裡<br><b>關鍵字</b>標紅','副標：一句話說明這段要講什麼')},
+    draw(t){this.c.draw(t,0)}
+  },
+  list:{
     build(){
-      this.t=at(el('div','abs title','標題放這裡'),80,70);
+      this.t=at(el('div','abs title','條列版面'),80,70);
       this.s=at(el('div','abs sub','副標：一句話說明這段要講什麼'),84,150);
       this.b=['第一句旁白講的<b>重點</b>','第二句旁白講的重點','第三句旁白講的重點']
         .map((h,i)=>at(el('div','abs bul',h),80,250+i*100));
     },
     draw(t){
-      rise(this.t,t,0,0.6); rise(this.s,t,0.3,0.6);
+      enter(this.t,t,0,0.6); enter(this.s,t,0.3,0.6);
       this.b.forEach((e,k)=>{
         if(k>=CUES.length){op(e,0);return}          // 旁白句數比條列少：多的條列不顯示
-        rise(e,t,S(k).s-0.2); e.classList.toggle('hl',speaking(t,k))});
+        enter(e,t,S(k).s-0.2); e.classList.toggle('hl',speaking(t,k))});
+      cam(t,[[0,{x:640,y:360,s:1}]]);
+    }
+  },
+  focus:{
+    build(){
+      this.t=at(el('div','abs title','大特寫'),80,60);
+      this.b=boxes([2,3,1],640,390);
+      this.a=arc(this.b[0],this.b[2],170); this.a2=arc(this.b[1],this.b[2],90);
+      this.n=at(el('div','abs sub','逆序對：<b>0</b>'),560,500);
+    },
+    draw(t){
+      enter(this.t,t,0,0.5); op(this.t,(1-pr(t,S(1).s,S(1).s+0.6))*+this.t.style.opacity);  // 推近時標題淡出，不會被切一半
+      this.b.forEach((o,i)=>enter(o.e,t,S(0).s+i*0.15,0.45));
+      this.a(pr(t,S(1).s,S(1).s+0.8)); this.a2(pr(t,S(1).f(0.5),S(1).f(0.5)+0.6));
+      const c=t<S(1).s+0.8?0:t<S(1).f(0.5)+0.6?1:2;
+      this.n.innerHTML=`逆序對：<b>${c}</b>`; enter(this.n,t,S(1).s,0.4);
+      this.b[2].e.classList.toggle('on',t>=S(1).s);
+      // 第二句推近到弧線，第三句拉回全景
+      cam(t,[[0,{x:640,y:360,s:1}],[S(1).s,{x:640,y:360,s:1}],[S(1).s+1,{x:690,y:390,s:1.3}],
+             [S(2).s,{x:690,y:390,s:1.3}],[S(2).s+1,{x:640,y:360,s:1}]]);
     }
   },
 };
-const sc=SCENES[SCENE]||SCENES.demo; sc.build();   // 還沒寫的場景先用 demo 版面，方便新專案直接預覽
+SCENES.demo=SCENES.list;
+const sc=SCENES[SCENE]||SCENES.demo; sc.build();   // 還沒寫的場景先用條列版面，方便新專案直接預覽
 window.setT=t=>sc.draw(t);
 setT(0);
 </script></body></html>

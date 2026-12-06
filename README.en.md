@@ -16,7 +16,7 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 | `03_後製.md` | 03 Post-production: code animation, narration timing, voice replacement, screen compositing, subtitles |
 | `04_輸出與驗收.md` | 04 Output and acceptance: assembly, encoding, automatic QA, listening checklist, delivery |
 | `05_純動畫路線.md` | 05 Animation-only route (no Flow): TTS or self-recorded narration, title cards instead of on-camera presenter |
-| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `make_anim.py`, `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
+| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `make_anim.py`, `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
 | `範本/` | Templates: script (`腳本範本.md`), storyboard (`分鏡表範本.md`), `project_範本.json`, `anim_template.html` |
 | `範例/UVa10327/` | Full example with Flow presenter shots (assets included, rebuilds the finished video) |
 | `範例/純動畫_UVa10327/` | Same topic, animation-only (no Flow, TTS narration) |
@@ -95,7 +95,7 @@ Video models garble text, numbers and steps need exact timing, and code-generate
 | --- | --- |
 | People on camera, speaking | Flow video (≤ 8 s per shot); without Flow, animated title cards (05) |
 | Narration, dubbing, re-recorded lines | Flow voice preview (free), or `工具/tts.py` (edge-tts), or self-recorded |
-| Explainer animation (arrays, formulas, code highlighting) | HTML animation → `make_anim.py`, timed to the narration length |
+| Explainer animation (arrays, formulas, code highlighting) | HTML animation → `make_anim.py`, timed to the narration length; six visual styles chosen per video, previewed with `style_preview.py` |
 | Flowcharts | Archify (optional) or the same HTML animation |
 | App screens on phones/laptops | Real front-end screenshots/recordings, tracked onto the screen or shown as a full-screen insert |
 | Title cards, subtitles | HTML animation; `assemble.py` places and burns subtitles automatically |
@@ -159,7 +159,7 @@ The storyboard lives in `project.json` under `board` (top level: `title`, `subti
 
 **Timing is driven by audio.** Narration WAVs exist first; animation cues are computed from their lengths (`lead` 0.8 s, `gap` 0.5 s, `tail` 1.0 s; keep `tail` + next `lead` + speech padding < 2 s at segment boundaries).
 
-**Animation contract** (`範本/anim_template.html`): URL `?scene=<id>&cues=[[start,end],…]`; a pure `window.setT(t)` that draws second `t` (no CSS transitions, timers, `Date.now()` or unseeded randomness); 1280×720, opaque background, local fonts. Preview stills with `PREVIEW=1,5,12 python 工具/make_anim.py project.json a1`. Design: one idea per segment, one highlight at a time, elements appear at `S(k).s − 0.2`, title 52–56 px, bullets 34–36 px, code 19 px, keep the bottom 90 px free for subtitles, something moves in every beat.
+**Animation contract** (`範本/anim_template.html`): URL `?scene=<id>&cues=[[start,end],…]`; a pure `window.setT(t)` that draws second `t` (no CSS transitions, timers, `Date.now()` or unseeded randomness); 1280×720, opaque background, local fonts; `&style=` picks one of six built-in looks (paper, chalk, neon, editorial, pop, blueprint), chosen per video from `project.json` `"style"`. Preview stills with `PREVIEW=1,5,12 python 工具/make_anim.py project.json a1`. Design: one idea per segment, one highlight at a time, elements appear at `S(k).s − 0.2`, title 52–56 px, bullets 34–36 px, code 19 px, keep the bottom 90 px free for subtitles, something moves in every beat.
 
 **Voice replacement:** simplest — `"dub": "語音/x.wav"` on a segment (delayed `dub_delay`). Better — split old and new audio into 1–3 sentences at pauses, time-stretch each (0.8–1.3×) onto the original mouth-open positions, keep needed sound effects with a band-pass filter. Lip-sync stays imperfect: hide with screen inserts or use an external lip-sync tool.
 

@@ -51,7 +51,11 @@ def render_html(seg, cues, total, out):
     from playwright.sync_api import sync_playwright
     html = ROOT / seg.get("html", cfg.get("anim_html", "動畫/anim.html"))
     scene = seg.get("scene", seg["id"])
-    url = html.as_uri() + "?" + urllib.parse.urlencode({"scene": scene, "cues": json.dumps(cues)})
+    q = {"scene": scene, "cues": json.dumps(cues)}
+    style = seg.get("style", cfg.get("style"))  # 段落可覆蓋全片風格
+    if style:
+        q["style"] = style
+    url = html.as_uri() + "?" + urllib.parse.urlencode(q)
     with sync_playwright() as p:
         b = launch(p)
         # 暖機：第一個 context 偶爾畫不出字型

@@ -4,7 +4,7 @@ description: End-to-end AI video production (directing → generation → post-p
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -42,6 +42,8 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 
 **先問使用者再動手**（一次問完）：用途與觀眾、片長、要不要用 Google Flow（要花點數）還是純動畫、旁白來源（自己錄／TTS／Flow 語音）、必須出現的內容。
 
+**視覺風格每支片都要重新選**，不要沿用範本預設或照抄範例的長相：依主題與觀眾挑 1～2 套候選，`PY $SKILL/工具/style_preview.py 風格樣張.png` 出樣張給使用者選，寫進 `project.json` 的 `"style"`（[01 章](01_導演.md)「視覺風格」）。
+
 ## 2. 製作流程
 
 | 階段 | 做什麼 | 細節在 |
@@ -49,7 +51,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 | 導演 | 寫 `腳本.md`：分段、每句旁白、角色外型；把每段寫進 `project.json` 的 `segments`（含 `board` 分鏡欄位）；`PY $SKILL/工具/storyboard.py project.json` 出 `分鏡表.pdf` 給使用者確認 | [01_導演.md](01_導演.md) |
 | 生成（選用） | Google Flow：先生關鍵影格、確認後才轉影片；每鏡 ≤ 8 秒、一鏡一人說話；**每支影片都要使用者核准** | [02_生成_Flow.md](02_生成_Flow.md) |
 | 旁白 | `PY $SKILL/工具/tts.py project.json`（edge-tts，台灣華語），或使用者錄音放到 `lines[].wav`；唸錯的字用 `say` 欄位修正 | [05_純動畫路線.md](05_純動畫路線.md) |
-| 動畫 | 改 `動畫/anim.html`（每段一個 scene）；`PREVIEW=1,5 PY $SKILL/工具/make_anim.py project.json <id>` 看構圖，再跑全部 | [03_後製.md](03_後製.md) |
+| 動畫 | 改 `動畫/anim.html`（每段一個 scene；字卡、條列、大特寫輪流，用 `cam()` 推近，見 05「畫面變化」）；`PREVIEW=1,5 PY $SKILL/工具/make_anim.py project.json <id>` 看構圖，再跑全部 | [03_後製.md](03_後製.md) |
 | 組裝 | `PY $SKILL/工具/assemble.py project.json` → `成品/<名稱>_字幕.mp4`、`_無字幕.mp4`、`.srt` | [04_輸出與驗收.md](04_輸出與驗收.md) |
 | 驗收 | `PY $SKILL/工具/qa.py project.json`：片長、響度、超過 2 秒靜音、黑畫面、字幕；輸出縮圖總覽 | [04_輸出與驗收.md](04_輸出與驗收.md) |
 
@@ -65,10 +67,11 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 
 ### 動畫 HTML 合約（不可改）
 
-1. 網址參數 `?scene=<段id>&cues=[[開始秒,結束秒],...]`，第 k 組是第 k 句旁白的說話區間。
+1. 網址參數 `?scene=<段id>&cues=[[開始秒,結束秒],...]&style=<風格>`，第 k 組是第 k 句旁白的說話區間。
 2. `window.setT(t)` 是純函式：同一個 t 永遠畫同一張圖。不能用 setTimeout、CSS transition/animation、Date.now()、未設種子的亂數。
 3. 1280×720、背景不透明、字型用本機檔案。
 4. 重點在旁白講到它的那一刻出現或反白（用 cues 對時，不要寫死秒數）。
+5. 顏色用 `var(--acc)` 等風格變數，進場用 `enter()`，不要寫死色碼和單一動作，否則換風格不會生效。
 
 ## 3. 硬規則
 
