@@ -1,0 +1,119 @@
+{
+ "name": "為什麼有彩虹_抽象版",
+ "fps": 24,
+ "size": [
+  1280,
+  720
+ ],
+ "target_seconds": 70,
+ "tolerance_seconds": 25,
+ "anim_html": "動畫/anim.html",
+ "style": "dusk",
+ "build_dir": "build",
+ "output_dir": "成品",
+ "browser_channel": null,
+ "subtitle": {
+  "max_chars": 22,
+  "font_name": "Microsoft JhengHei",
+  "font_file": "C:/Windows/Fonts/msjhbd.ttc",
+  "font_size": 17,
+  "margin_v": 14
+ },
+ "loudnorm": "I=-16:TP=-1.5:LRA=11",
+ "segments": [
+  {
+   "id": "f1",
+   "type": "anim",
+   "scene": "f1",
+   "lead": 0.6,
+   "gap": 0.8,
+   "tail": 1.0,
+   "lines": [
+    {
+     "wav": "語音/f1_1.wav",
+     "text": "這是一道光的旅程。"
+    }
+   ]
+  },
+  {
+   "id": "s1",
+   "type": "anim",
+   "scene": "s1",
+   "lead": 0.6,
+   "gap": 0.8,
+   "tail": 1.0,
+   "lines": [
+    {
+     "wav": "語音/s1_1.wav",
+     "text": "陽光看起來是白的，其實藏著所有的顏色。"
+    },
+    {
+     "wav": "語音/s1_2.wav",
+     "text": "它走進一顆雨滴，轉了一個彎。"
+    },
+    {
+     "wav": "語音/s1_3.wav",
+     "text": "在雨滴的背面折返，又轉一次彎離開。"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "anim",
+   "scene": "s2",
+   "lead": 0.6,
+   "gap": 0.8,
+   "tail": 1.0,
+   "lines": [
+    {
+     "wav": "語音/s2_1.wav",
+     "text": "每種顏色轉的角度不一樣，白光就這樣散開。"
+    },
+    {
+     "wav": "語音/s2_2.wav",
+     "text": "像一把扇子，慢慢打開。"
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "anim",
+   "scene": "s3",
+   "lead": 0.6,
+   "gap": 0.8,
+   "tail": 1.0,
+   "lines": [
+    {
+     "wav": "語音/s3_1.wav",
+     "text": "千萬顆雨滴，各自把一種顏色送進你的眼睛。"
+    },
+    {
+     "wav": "語音/s3_2.wav",
+     "text": "它們都在同一個角度上，排成一個圓。"
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "anim",
+   "scene": "s4",
+   "lead": 0.6,
+   "gap": 0.8,
+   "tail": 1.0,
+   "lines": [
+    {
+     "wav": "語音/s4_1.wav",
+     "text": "這就是彩虹。"
+    },
+    {
+     "wav": "語音/s4_2.wav",
+     "text": "下次看見它，記得：太陽就在你的背後。"
+    }
+   ]
+  }
+ ],
+ "tts": {
+  "voice": "zh-TW-HsiaoYuNeural",
+  "rate": "-8%"
+ }
+}

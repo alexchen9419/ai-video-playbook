@@ -1,10 +1,10 @@
 ---
 name: ai-video-playbook
-description: End-to-end AI video production (directing → generation → post-production → output) for explainer, tutorial, demo and short-drama videos, in Traditional Chinese or any language. Covers script and storyboard (分鏡表 PDF), live-action shots with Google Flow, or a no-Flow route of code-generated HTML animation plus TTS narration; narration-timed animation, subtitle burn-in, loudness normalization and automated QA. Use when the user wants to make, plan, storyboard, assemble, subtitle or check a video (做影片、講解片、解題影片、展示影片、情境劇、分鏡表、旁白、配音、字幕、純動畫影片、Google Flow).
+description: End-to-end AI video production (directing → generation → post-production → output) for explainer, tutorial, science-explainer (科普), demo and short-drama videos, in Traditional Chinese or any language. Covers script and storyboard (分鏡表 PDF), live-action shots with Google Flow, or a no-Flow route of code-generated HTML animation plus TTS narration; narration-timed animation, subtitle burn-in, loudness normalization and automated QA. Use when the user wants to make, plan, storyboard, assemble, subtitle or check a video (做影片、講解片、解題影片、科普影片、為什麼…的影片、展示影片、情境劇、分鏡表、旁白、配音、字幕、純動畫影片、Google Flow).
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -42,6 +42,8 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 
 **先問使用者再動手**（一次問完）：用途與觀眾、片長、要不要用 Google Flow（要花點數）還是純動畫、旁白來源（自己錄／TTS／Flow 語音）、必須出現的內容。
 
+**影片類型決定讀哪一章**：解題、程式講解看 [05 章](05_純動畫路線.md)；**科普（「為什麼…」「…是怎麼來的」）看 [06 章](06_科普影片.md)**，有正常版（看完能講出原理）與抽象版（少字、意象、慢節奏）兩種，沒指定先做正常版；產品展示、情境劇看 [01](01_導演.md)＋[02](02_生成_Flow.md)。
+
 **視覺風格每支片都要重新選**，不要沿用範本預設或照抄範例的長相：依主題與觀眾挑 1～2 套候選，`PY $SKILL/工具/style_preview.py 風格樣張.png` 出樣張給使用者選，寫進 `project.json` 的 `"style"`（[01 章](01_導演.md)「視覺風格」）。
 
 ## 2. 製作流程
@@ -63,7 +65,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 - `anim`：`lines[]`（每句 `wav`＋`text`，可加 `say`）；片長由旁白 WAV 長度＋`lead`／`gap`／`tail` 決定；`scene` 指定 HTML 裡的場景。也可用 `renderer: "command"` 交給自己的程式產生。
 - `clip`：現成影片（字卡、片尾），字幕用 `lines[].at` 指定時間。
 
-完整欄位看 [範本/project_範本.json](範本/project_範本.json)；可直接重建的完整範例：[範例/UVa10327/](範例/UVa10327/)（Flow＋動畫）、[範例/純動畫_UVa10327/](範例/純動畫_UVa10327/)。
+完整欄位看 [範本/project_範本.json](範本/project_範本.json)；可直接重建的完整範例：[範例/UVa10327/](範例/UVa10327/)（Flow＋動畫）、[範例/純動畫_UVa10327/](範例/純動畫_UVa10327/)、[範例/科普_彩虹/](範例/科普_彩虹/)（科普，正常版＋抽象版）。
 
 ### 動畫 HTML 合約（不可改）
 
@@ -85,7 +87,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 
 ## 4. 交付前的品質標準
 
-畫面：角色外型與場景連戲、道具在對的手、沒有糊字。聲音：台詞一字不差、台灣讀音、同角色同聲音、約 −16 LUFS／真峰值 ≤ −1 dBFS。字幕：與說話同步 < 0.3 秒、每行 ≤ 22 字、≤ 9 字/秒、不蓋重點。節奏：沒有超過 2 秒的意外靜音或黑畫面。內容：每個結論正確（程式真的跑過）、腳本每一鏡都在成品裡。
+畫面：角色外型與場景連戲、道具在對的手、沒有糊字。聲音：台詞一字不差、台灣讀音、同角色同聲音、約 −16 LUFS／真峰值 ≤ −1 dBFS。字幕：與說話同步 < 0.3 秒、每行 ≤ 22 字、≤ 9 字/秒、不蓋重點。節奏：沒有超過 2 秒的意外靜音或黑畫面。內容：每個結論正確（程式真的跑過；科普的數字用算的或查到的，誇大的畫面標「示意」）、腳本每一鏡都在成品裡。
 
 交付時回報：成品路徑、片長、QA 結果、花了多少點、哪些段落尚未人工試聽，並請使用者逐句試聽（清單見 [04_輸出與驗收.md](04_輸出與驗收.md)）。
 

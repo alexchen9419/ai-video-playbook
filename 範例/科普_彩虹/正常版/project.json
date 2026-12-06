@@ -1,0 +1,175 @@
+{
+ "name": "為什麼有彩虹",
+ "fps": 24,
+ "size": [
+  1280,
+  720
+ ],
+ "target_seconds": 100,
+ "tolerance_seconds": 25,
+ "anim_html": "動畫/anim.html",
+ "style": "paper",
+ "build_dir": "build",
+ "output_dir": "成品",
+ "browser_channel": null,
+ "subtitle": {
+  "max_chars": 22,
+  "font_name": "Microsoft JhengHei",
+  "font_file": "C:/Windows/Fonts/msjhbd.ttc",
+  "font_size": 17,
+  "margin_v": 14
+ },
+ "loudnorm": "I=-16:TP=-1.5:LRA=11",
+ "segments": [
+  {
+   "id": "f1",
+   "type": "anim",
+   "scene": "f1",
+   "lead": 0.4,
+   "gap": 0.5,
+   "tail": 0.6,
+   "lines": [
+    {
+     "wav": "語音/f1_1.wav",
+     "text": "雨後的天空常有彩虹。它到底是怎麼來的？"
+    }
+   ]
+  },
+  {
+   "id": "a1",
+   "type": "anim",
+   "scene": "a1",
+   "lead": 0.5,
+   "gap": 0.5,
+   "tail": 0.8,
+   "lines": [
+    {
+     "wav": "語音/a1_1.wav",
+     "text": "彩虹要兩個條件：背後有太陽，前面有雨滴。"
+    },
+    {
+     "wav": "語音/a1_2.wav",
+     "text": "所以彩虹一定出現在太陽的反方向。"
+    },
+    {
+     "wav": "語音/a1_3.wav",
+     "text": "早上往西邊看，傍晚往東邊看，最容易遇到。"
+    }
+   ]
+  },
+  {
+   "id": "a2",
+   "type": "anim",
+   "scene": "a2",
+   "lead": 0.5,
+   "gap": 0.5,
+   "tail": 0.8,
+   "lines": [
+    {
+     "wav": "語音/a2_1.wav",
+     "text": "秘密藏在每一顆小雨滴裡。"
+    },
+    {
+     "wav": "語音/a2_2.wav",
+     "text": "陽光射進雨滴時會折射，也就是轉個彎。"
+    },
+    {
+     "wav": "語音/a2_3.wav",
+     "text": "接著碰到雨滴的背面，反射回來。"
+    },
+    {
+     "wav": "語音/a2_4.wav",
+     "text": "離開雨滴時，再折射一次。"
+    }
+   ]
+  },
+  {
+   "id": "a3",
+   "type": "anim",
+   "scene": "a3",
+   "lead": 0.5,
+   "gap": 0.5,
+   "tail": 0.8,
+   "lines": [
+    {
+     "wav": "語音/a3_1.wav",
+     "text": "白光其實混著各種顏色的光。"
+    },
+    {
+     "wav": "語音/a3_2.wav",
+     "text": "不同顏色轉彎的角度差一點點：紅光轉得少，紫光轉得多。"
+    },
+    {
+     "wav": "語音/a3_3.wav",
+     "text": "於是一道白光，就被拆成了一整排顏色。"
+    }
+   ]
+  },
+  {
+   "id": "a4",
+   "type": "anim",
+   "scene": "a4",
+   "lead": 0.5,
+   "gap": 0.5,
+   "tail": 0.8,
+   "lines": [
+    {
+     "wav": "語音/a4_1.wav",
+     "text": "從雨滴出來的光，最集中在大約四十二度的方向。"
+    },
+    {
+     "wav": "語音/a4_2.wav",
+     "text": "你看到的，是和太陽反方向夾四十二度的那一圈雨滴。"
+    },
+    {
+     "wav": "語音/a4_3.wav",
+     "text": "紅光的角度大一點，在外圈；紫光小一點，在內圈。"
+    },
+    {
+     "wav": "語音/a4_4.wav",
+     "text": "地面擋住了這個圓的下半部，所以我們看到一道拱。"
+    }
+   ]
+  },
+  {
+   "id": "a5",
+   "type": "anim",
+   "scene": "a5",
+   "lead": 0.5,
+   "gap": 0.5,
+   "tail": 0.8,
+   "lines": [
+    {
+     "wav": "語音/a5_1.wav",
+     "text": "有時候外面還有第二道比較淡的彩虹。"
+    },
+    {
+     "wav": "語音/a5_2.wav",
+     "text": "那是光在雨滴裡反射了兩次，大約在五十一度。"
+    },
+    {
+     "wav": "語音/a5_3.wav",
+     "text": "它的顏色順序剛好相反：紅色在內，紫色在外。"
+    }
+   ]
+  },
+  {
+   "id": "f2",
+   "type": "anim",
+   "scene": "f2",
+   "lead": 0.4,
+   "gap": 0.5,
+   "tail": 0.6,
+   "lines": [
+    {
+     "wav": "語音/f2_1.wav",
+     "text": "陽光、雨滴，折射、反射、再折射，就有了彩虹。"
+    }
+   ]
+  }
+ ],
+ "tts": {
+  "voice": "zh-TW-HsiaoChenNeural",
+  "rate": "+0%"
+ }
+}

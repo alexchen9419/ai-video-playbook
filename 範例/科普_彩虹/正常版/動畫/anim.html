@@ -1,0 +1,399 @@
+<!doctype html>
+<!--
+動畫範本。合約（make_anim.py 依此呼叫，不可改）：
+  1. 網址參數 ?scene=<段落id>&cues=<JSON 陣列 [[開始秒,結束秒], ...]>，第 k 組是第 k 句旁白的說話區間；
+     另有 &style=<風格>（project.json 的 "style"，段落可用自己的 "style" 覆蓋）。
+  2. 全域函式 window.setT(t)：把畫面畫成第 t 秒的樣子。必須是「純函式」——同一個 t 永遠畫出同一張圖，
+     不能用 setTimeout、CSS transition/animation、Date.now()、Math.random()（要亂數就用固定種子）。
+  3. 畫面固定 1280×720，背景不透明。字型用本機檔案（@font-face url(file:///...)），不要連網路。
+做法：每個 scene 是一個 { build(), draw(t) }；build 建立 DOM，draw 依 t 與 CUES 設定透明度／位置。
+動畫重點跟著旁白走：第 k 句講到什麼，就在 S(k).s 附近讓它出現、在講的期間反白。
+
+風格：STYLES 裡每一套都有自己的配色、字型、裝飾背景、進場動作（enter）與字卡版型。
+  - 顏色一律用 var(--bg) var(--fg) var(--acc) 等變數，不要寫死色碼，換風格才會整套跟著換。
+  - 可以改現有風格的數值，或照格式新增一套；預覽全部風格：python 工具/style_preview.py
+  - 同一支片內也要有變化：字卡、條列、大特寫輪流用，並用 cam() 推近、平移（見 05_純動畫路線.md「畫面變化」）。
+-->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:TC;src:url("file:///C:/Windows/Fonts/NotoSansTC-VF.ttf"),url("file:///C:/Windows/Fonts/msjh.ttc");}
+@font-face{font-family:SERIF;src:url("file:///C:/Windows/Fonts/NotoSerifTC-VF.ttf"),url("file:///C:/Windows/Fonts/mingliu.ttc");}
+@font-face{font-family:KAI;src:url("file:///C:/Windows/Fonts/kaiu.ttf");}
+@font-face{font-family:MONO;src:url("file:///C:/Windows/Fonts/consola.ttf");}
+@font-face{font-family:LAT;src:url("file:///C:/Windows/Fonts/bahnschrift.ttf");}
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--fg)}
+#deco,#stage{position:absolute;left:0;top:0;width:1280px;height:720px}
+#stage{transform-origin:0 0}
+.abs{position:absolute}
+.title{font-family:var(--head);font-size:56px;font-weight:800}
+.sub{font-size:28px;color:var(--mute);font-weight:600}
+.tag{display:inline-block;font-size:20px;font-weight:700;padding:4px 14px;background:var(--fg);color:var(--bg);border-radius:var(--r)}
+.bul{font-size:36px;font-weight:600;line-height:1.5;padding:6px 18px;border-radius:var(--r)}
+.bul.hl{background:var(--hl)}
+b,.acc{color:var(--acc)} .acc2{color:var(--acc2)}
+.box{width:120px;height:120px;display:flex;align-items:center;justify-content:center;font:700 64px var(--num);
+  background:var(--card);border:var(--bw) solid var(--acc2);border-radius:var(--r);box-shadow:var(--shadow);color:var(--fg)}
+.box.on{border-color:var(--acc);color:var(--acc)}
+.card{width:1280px;text-align:center}
+.card .main{font-family:var(--head);font-size:84px;font-weight:900;line-height:1.25}
+.card .sub{margin-top:18px}
+/* ---- 各風格的版型差異（只寫跟預設不同的地方） ---- */
+body.s-chalk .title,body.s-chalk .card .main{font-weight:400;letter-spacing:2px}
+body.s-chalk .tag{background:transparent;color:var(--acc);border:2px dashed var(--acc)}
+body.s-chalk .box{background:transparent;border-style:dashed}
+body.s-neon .title,body.s-neon .card .main{text-shadow:0 0 18px var(--acc)}
+body.s-neon .box.on{box-shadow:0 0 24px var(--acc)}
+body.s-neon .tag{background:transparent;color:var(--acc);border:1px solid var(--acc);font-family:MONO}
+body.s-editorial .card{text-align:left;left:110px!important;width:1060px}
+body.s-editorial .card .main{font-size:104px;line-height:1.1}
+body.s-editorial .card .sub{border-top:6px solid var(--fg);padding-top:16px;width:60%}
+body.s-editorial .tag{background:var(--acc);color:#fff;border-radius:0}
+body.s-pop .card .main{transform:rotate(-2deg)}
+body.s-pop .tag{border:3px solid #111;background:#fff;color:#111;box-shadow:4px 4px 0 #111}
+body.s-pop .bul.hl{background:#fff;box-shadow:5px 5px 0 #111;border:3px solid #111}
+body.s-chalk .bul::before{content:"— ";color:var(--acc2)}
+body.s-neon .bul::before{content:"› ";color:var(--acc);font-family:MONO}
+body.s-editorial .bul{border-left:8px solid transparent;border-radius:0;padding-left:22px}
+body.s-editorial .bul.hl{border-left-color:var(--acc);background:transparent}
+body.s-editorial .title{font-size:72px}
+body.s-pop .bul{border:3px solid transparent}
+body.s-dusk .title,body.s-dusk .card .main{font-weight:400;letter-spacing:3px}
+body.s-dusk .tag{background:transparent;color:var(--acc);border:1px solid rgba(255,207,150,.5);letter-spacing:4px;font-weight:400}
+body.s-dusk .bul.hl{background:transparent;text-shadow:0 0 18px var(--acc)}
+body.s-blueprint .box{background:transparent}
+body.s-blueprint .bul{border:1px dashed transparent}
+body.s-blueprint .bul.hl{border-color:var(--acc);background:transparent}
+body.s-blueprint .tag{background:transparent;color:var(--acc);border:1px solid var(--fg);font-family:MONO;letter-spacing:3px}
+</style></head><body>
+<div id="deco"></div><div id="stage"><div id="root"></div></div>
+<script>
+const Q=new URLSearchParams(location.search);
+const SCENE=Q.get('scene')||'demo';
+const CUES=JSON.parse(Q.get('cues')||'[[0.8,4],[4.5,8],[8.5,12]]');
+const R=document.getElementById('root'), STAGE=document.getElementById('stage'), DECO=document.getElementById('deco');
+
+// ---- 風格 ----
+// motion：rise 上浮｜wipe 粉筆由左寫出｜pop 放大彈出｜slide 由左滑入｜bounce 誇張回彈｜draw 描線展開｜drift 由模糊慢慢浮現
+const STYLES={
+  paper:    {name:'紙本簡報', bg:'#f6f4ee',fg:'#1f2937',mute:'#6b7280',acc:'#dc2626',acc2:'#2563eb',hl:'#fef3c7',card:'#fff',
+             font:'TC',head:'TC',num:'TC',r:'12px',bw:'3px',shadow:'none',motion:'rise',deco:'none'},
+  chalk:    {name:'黑板粉筆', bg:'#25392f',fg:'#f3f0e4',mute:'#b8c4b6',acc:'#ffd866',acc2:'#f5a9bc',hl:'rgba(255,216,102,.16)',card:'transparent',
+             font:'TC',head:'KAI',num:'KAI',r:'6px',bw:'3px',shadow:'none',motion:'wipe',deco:'chalk'},
+  neon:     {name:'深色科技', bg:'#0a0f1f',fg:'#e6f1ff',mute:'#7f8fb0',acc:'#22d3ee',acc2:'#a78bfa',hl:'rgba(34,211,238,.14)',card:'#111a33',
+             font:'TC',head:'TC',num:'MONO',r:'10px',bw:'2px',shadow:'0 0 0 1px rgba(255,255,255,.04)',motion:'pop',deco:'grid'},
+  editorial:{name:'雜誌編排', bg:'#fbfaf7',fg:'#111111',mute:'#555555',acc:'#ff4f1f',acc2:'#111111',hl:'#ffe1d4',card:'#fff',
+             font:'TC',head:'SERIF',num:'SERIF',r:'0',bw:'4px',shadow:'none',motion:'slide',deco:'rule'},
+  pop:      {name:'活潑漫畫', bg:'#ffd23f',fg:'#111111',mute:'#3a3a3a',acc:'#e63964',acc2:'#1f6fb2',hl:'#fff',card:'#fff',
+             font:'TC',head:'TC',num:'LAT',r:'18px',bw:'4px',shadow:'6px 6px 0 #111',motion:'bounce',deco:'dots'},
+  blueprint:{name:'工程藍圖', bg:'#0f3d6e',fg:'#eaf4ff',mute:'#9cc3e6',acc:'#ffcf5c',acc2:'#7fd1ff',hl:'rgba(255,207,92,.16)',card:'transparent',
+             font:'TC',head:'TC',num:'MONO',r:'0',bw:'2px',shadow:'none',motion:'draw',deco:'blueprint'},
+  dusk:     {name:'暮色抽象', bg:'#0d0f22',fg:'#f4f1ea',mute:'#9ea3c4',acc:'#ffcf96',acc2:'#9fd3ff',hl:'rgba(255,207,150,.10)',card:'transparent',
+             font:'TC',head:'SERIF',num:'SERIF',r:'999px',bw:'1px',shadow:'none',motion:'drift',deco:'dusk'},
+};
+const STYLE_ID=STYLES[Q.get('style')]?Q.get('style'):'paper', ST=STYLES[STYLE_ID];
+document.body.classList.add('s-'+STYLE_ID);
+for(const k of ['bg','fg','mute','acc','acc2','hl','card','r','bw','shadow']) document.documentElement.style.setProperty('--'+k,ST[k]);
+for(const k of ['font','head','num']) document.documentElement.style.setProperty('--'+k,ST[k]+',TC,sans-serif');
+// 裝飾背景：只用 CSS 漸層，固定不動，不會影響「純函式」
+DECO.style.background={
+  none:'none',
+  chalk:'radial-gradient(ellipse at 20% 30%,rgba(255,255,255,.06),transparent 45%),radial-gradient(ellipse at 80% 75%,rgba(255,255,255,.05),transparent 40%)',
+  grid:'linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px) 0 0/40px 40px',
+  rule:'linear-gradient(var(--fg),var(--fg)) 0 0/100% 10px no-repeat',
+  dots:'radial-gradient(rgba(0,0,0,.12) 2px,transparent 2.5px) 0 0/22px 22px',
+  dusk:'radial-gradient(ellipse at 50% 125%,rgba(126,92,210,.38),transparent 60%),radial-gradient(ellipse at 15% -15%,rgba(255,170,110,.16),transparent 55%)',
+  blueprint:'linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px) 0 0/80px 80px,linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/16px 16px',
+}[ST.deco];
+
+// ---- 共用小工具 ----
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ez=x=>{x=cl(x);return x*x*(3-2*x)};                 // smoothstep
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};  // 會超過 1 再回來
+const pr=(t,a,b)=>ez((t-a)/(b-a));                         // t 在 a→b 之間的進度 0..1
+function el(tag,cls,html,par){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(par||R).appendChild(e);return e}
+function at(e,x,y){e.style.left=x+'px';e.style.top=y+'px';return e}
+function op(e,v){e.style.opacity=v;e.style.visibility=v<=0.001?'hidden':'visible'}
+function S(k){const c=CUES[Math.min(k,CUES.length-1)];return {s:c[0],e:c[1],f:x=>c[0]+x*(c[1]-c[0])}}  // 第 k 句；f(0.5)=講到一半
+const speaking=(t,k)=>t>=S(k).s-0.1&&t<=S(k).e+0.2;
+
+// 進場：動作依風格不同（e 不要再自己設 transform，要位移請包一層 div）
+function enter(e,t,t0,d=0.55){
+  const x=(t-t0)/d, p=ez(x);
+  e.style.clipPath=''; e.style.transform=''; e.style.filter='';
+  switch(ST.motion){
+    case 'wipe':  op(e,cl(x*4)); e.style.clipPath=`inset(0 ${(1-p)*100}% 0 0)`; break;
+    case 'pop':   op(e,p); e.style.transform=`scale(${0.82+0.18*back(x)})`; break;
+    case 'slide': op(e,p); e.style.transform=`translateX(${(1-p)*-70}px)`; e.style.clipPath=`inset(0 0 0 ${(1-p)*30}%)`; break;
+    case 'bounce':op(e,cl(x*3)); e.style.transform=`scale(${back(x)}) rotate(${(1-p)*-6}deg)`; break;
+    case 'draw':  op(e,cl(x*2)); e.style.clipPath=`inset(0 ${(1-p)*100}% ${(1-p)*60}% 0)`; break;
+    case 'drift': {const q=ez(x*0.6); op(e,q); e.style.filter=q<1?`blur(${(1-q)*10}px)`:''; e.style.transform=`scale(${1.05-0.05*q})`; break}
+    default:      op(e,p); e.style.transform=`translateY(${(1-p)*24}px)`;
+  }
+}
+const rise=enter;  // 舊名稱相容
+
+// 鏡頭：keys=[[秒,{x,y,s}],...]，(x,y) 是畫面要對準的點（stage 座標），s 是放大倍率。兩個關鍵格之間平滑移動。
+function cam(t,keys){
+  let a=keys[0],b=keys[0];
+  for(const k of keys){if(k[0]<=t)a=k;if(k[0]>=t){b=k;break}}
+  const p=a===b?0:pr(t,a[0],b[0]), v=n=>a[1][n]+(b[1][n]-a[1][n])*p;
+  STAGE.style.transform=`translate(640px,360px) scale(${v('s')}) translate(${-v('x')}px,${-v('y')}px)`;
+}
+
+// 字卡：標籤 → 主標（第 k 句開始時）→ 副標（講到一半），講話期間慢速推近；版型依風格不同
+function card(tag,main,sub){
+  const w=at(el('div','abs card'),0,0);
+  const g=el('div','',`<span class="tag">${tag}</span>`,w), m=el('div','main',main,w), s=el('div','sub',sub,w);
+  return {w,draw(t,k=0){
+    const h=w.offsetHeight; w.style.top=(330-h/2)+'px';
+    enter(g,t,Math.max(0,S(k).s-0.6),0.4); enter(m,t,S(k).s,0.6); enter(s,t,S(k).f(0.5),0.5);
+    cam(t,[[0,{x:640,y:360,s:1}],[S(k).e+0.5,{x:640,y:360,s:1.03}]]);
+  }};
+}
+
+// 方塊列：數字方塊置中排一列，回傳每個方塊的中心點（畫弧線用）
+function boxes(vals,cx,cy,gap=48,w=150){
+  const n=vals.length,x0=cx-(n*w+(n-1)*gap)/2;
+  return vals.map((v,i)=>{const e=at(el('div','abs box',v),x0+i*(w+gap),cy-w/2);
+    e.style.width=e.style.height=w+'px';e.style.fontSize=Math.round(w*0.52)+'px';
+    return {e,x:x0+i*(w+gap)+w/2,y:cy,w}});
+}
+// 弧線（SVG，依進度 p 從頭畫到尾）
+const SVGNS='http://www.w3.org/2000/svg';
+const svg=(()=>{const s=document.createElementNS(SVGNS,'svg');s.setAttribute('width',1280);s.setAttribute('height',720);s.style.position='absolute';s.style.left=s.style.top=0;s.style.overflow='visible';R.appendChild(s);return s})();
+function arc(a,b,hgt){
+  const p=document.createElementNS(SVGNS,'path');
+  const top=a.y-(a.w||120)/2-4;
+  p.setAttribute('d',`M${a.x} ${top} C${a.x} ${top-hgt},${b.x} ${top-hgt},${b.x} ${top}`);
+  p.setAttribute('fill','none');p.style.stroke='var(--acc)';p.setAttribute('stroke-width',6);p.setAttribute('stroke-linecap','round');
+  svg.appendChild(p);const L=p.getTotalLength();p.style.strokeDasharray=L;
+  return v=>{p.style.strokeDashoffset=L*(1-cl(v));p.style.opacity=v>0?1:0};
+}
+
+// ---- 光學工具（兩版共用）----
+// 水的折射率（紅→紫，約 700→400 nm）
+const SPEC=[['紅','#ff3b30',1.3310],['橙','#ff9500',1.3322],['黃','#f2c200',1.3335],['綠','#2fbf4a',1.3352],['藍','#1f7bff',1.3375],['靛','#5a4fe0',1.3402],['紫','#a64dff',1.3430]];
+const N_RED=1.331;
+function refract(d,nr,n1,n2){const ci=-(d.x*nr.x+d.y*nr.y),eta=n1/n2,k=1-eta*eta*(1-ci*ci),c=eta*ci-Math.sqrt(Math.max(0,k));return {x:eta*d.x+c*nr.x,y:eta*d.y+c*nr.y}}
+function reflect(d,nr){const k=2*(d.x*nr.x+d.y*nr.y);return {x:d.x-k*nr.x,y:d.y-k*nr.y}}
+function farHit(p,d,c,R){const ox=p.x-c.x,oy=p.y-c.y,b=ox*d.x+oy*d.y,cc=ox*ox+oy*oy-R*R,t=-b+Math.sqrt(Math.max(0,b*b-cc));return {x:p.x+t*d.x,y:p.y+t*d.y}}
+// 光從左邊水平射入，b 是撞擊參數（0 中心、1 邊緣，正值在圓心上方）；回傳 [入射起點, 入射點, 反射點..., 出射點, 出射終點]
+function trace(c,R,b,n,bounces=1,inLen=600,outLen=600){
+  const p0={x:c.x-Math.sqrt(1-b*b)*R,y:c.y-b*R};let d={x:1,y:0},p=p0;
+  const pts=[{x:p0.x-inLen,y:p0.y},p0];
+  d=refract(d,{x:(p.x-c.x)/R,y:(p.y-c.y)/R},1,n);
+  for(let i=0;i<bounces;i++){p=farHit(p,d,c,R);pts.push(p);d=reflect(d,{x:(p.x-c.x)/R,y:(p.y-c.y)/R})}
+  p=farHit(p,d,c,R);pts.push(p);
+  d=refract(d,{x:-(p.x-c.x)/R,y:-(p.y-c.y)/R},n,1);
+  pts.push({x:p.x+d.x*outLen,y:p.y+d.y*outLen});
+  return {pts,dir:d,deg:Math.acos(-d.x)*180/Math.PI};
+}
+// 線段（可依進度畫出）
+function seg(a,b,color,w=5,par){
+  const l=sv('line',{x1:a.x,y1:a.y,x2:a.x,y2:a.y,'stroke-width':w,'stroke-linecap':'round'},par);l.style.stroke=color;
+  const f=v=>{v=cl(v);l.setAttribute('x2',a.x+(b.x-a.x)*v);l.setAttribute('y2',a.y+(b.y-a.y)*v);l.style.opacity=v>0?1:0};f(0);return Object.assign(f,{el:l,set(na,nb){a=na;b=nb}});
+}
+// 一條光線（多段），progress[k] 依序畫第 k 段
+function ray(pts,color,w=5,par){const s=[];for(let i=0;i<pts.length-1;i++)s.push(seg(pts[i],pts[i+1],color,w,par));return s}
+function glow(e,c,r=8){e.style.filter=`drop-shadow(0 0 ${r}px ${c})`}
+// 固定種子亂數
+function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+// 小人（側面，面向右）
+function person(x,y,s=1,color='var(--fg)'){
+  const g=sv('g',{});
+  const c=sv('circle',{cx:x,cy:y-80*s,r:16*s,'stroke-width':4*s,fill:'none'},g);c.style.stroke=color;
+  [[x,y-64*s,x,y-24*s],[x,y-24*s,x-14*s,y],[x,y-24*s,x+14*s,y],[x,y-52*s,x+16*s,y-34*s],[x,y-52*s,x-14*s,y-36*s]].forEach(([a,b,c2,d])=>{
+    const l=sv('line',{x1:a,y1:b,x2:c2,y2:d,'stroke-width':4*s,'stroke-linecap':'round'},g);l.style.stroke=color});
+  return g;
+}
+// 圓弧（以角度掃出）：中心、半徑、起訖角（度，0 在右、逆時針為正、畫面向上）
+function arcPath(cx,cy,r,a0,a1){const P=a=>[cx+r*Math.cos(a*Math.PI/180),cy-r*Math.sin(a*Math.PI/180)];const [x0,y0]=P(a0),[x1,y1]=P(a1);
+  return `M${x0} ${y0} A${r} ${r} 0 ${Math.abs(a1-a0)>180?1:0} ${a1>a0?0:1} ${x1} ${y1}`}
+function band(cx,cy,r,color,w,par){const p=sv('path',{fill:'none','stroke-width':w},par);p.style.stroke=color;
+  return (a0,a1,o=1)=>{if(a1===a0){p.style.opacity=0;return}p.setAttribute('d',arcPath(cx,cy,r,a0,a1));p.style.opacity=o}}
+// 共用小工具（與 UVa 練習相同）
+function sv(tag,attrs,par){const e=document.createElementNS(SVGNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(par||svg).appendChild(e);return e}
+const cardScene=(tag,main,sub)=>({build(){this.c=card(tag,main,sub)},draw(t){this.c.draw(t,0)}});
+const lerp=(a,b,p)=>a+(b-a)*p;
+
+// ---- 場景 ----
+// 為什麼有彩虹（正常版，風格 paper）
+const SUN='#e0a100';
+const lab=(html,x,y,fs=30,color)=>{const e=at(el('div','abs sub',html),x,y);e.style.fontSize=fs+'px';if(color)e.style.color=color;e.style.whiteSpace='nowrap';return e};
+const chipE=(html,x,y,fs=30)=>{const e=at(el('div','abs bul',html),x,y);e.style.fontSize=fs+'px';e.style.background='var(--card)';e.style.border='2px solid var(--fg)';return e};
+const W=1280,H=720;
+
+// 正面彩虹：以反日點為圓心，色帶由內（紫）到外（紅）；示意時把色帶間距放大
+function frontBands(cx,cy,rIn,rOut,reverse=false,w=11,par){
+  return SPEC.map((s,i)=>{const k=reverse?i:SPEC.length-1-i;return band(cx,cy,rIn+(rOut-rIn)*k/(SPEC.length-1),s[1],w,par)});
+}
+
+const SCENES={
+  f1:cardScene('科普 · 光學','為什麼會有<b>彩虹</b>？','雨後的天空，藏著一個光學實驗'),
+
+  a1:{
+    build(){
+      this.g=sv('g',{});
+      this.ground=sv('line',{x1:0,y1:560,x2:W,y2:560,'stroke-width':3},this.g);this.ground.style.stroke='var(--fg)';
+      this.sun=sv('circle',{cx:150,cy:150,r:52},this.g);this.sun.style.fill='#ffc933';
+      this.rays=[...Array(8)].map((_,i)=>{const a=i*Math.PI/4,l=sv('line',{x1:150+64*Math.cos(a),y1:150+64*Math.sin(a),x2:150+86*Math.cos(a),y2:150+86*Math.sin(a),'stroke-width':5,'stroke-linecap':'round'},this.g);l.style.stroke='#ffc933';return l});
+      this.p=person(420,560,1.1);
+      const r=rng(7);this.rain=[...Array(90)].map(()=>{const x=700+r()*520,y=110+r()*420,l=sv('line',{x1:x,y1:y,x2:x-6,y2:y+26,'stroke-width':3,'stroke-linecap':'round'},this.g);l.style.stroke='#7fb0e8';return l});
+      this.bands=frontBands(960,560,190,250,false,10,this.g);
+      this.mask=sv('rect',{x:0,y:561,width:W,height:160},this.g);this.mask.style.fill='var(--bg)';
+      this.l1=lab('太陽在<b>背後</b>',90,230,30); this.l2=lab('前面有<b>雨滴</b>',1010,110,30);
+      this.anti=seg({x:205,y:215},{x:405,y:455},'rgba(224,161,0,.7)',4,this.g);this.anti.el.setAttribute('stroke-dasharray','10 10');
+      this.away=seg({x:445,y:470},{x:840,y:380},'var(--acc)',5,this.g);
+      this.l3=lab('彩虹在太陽的<b>反方向</b>',470,500,30);
+      this.c1=chipE('早上 → 往<b>西邊</b>看',330,30,30); this.c2=chipE('傍晚 → 往<b>東邊</b>看',640,30,30);
+    },
+    draw(t){
+      op(this.g,1);
+      this.sun.style.opacity=pr(t,0,0.5);this.rays.forEach((l,i)=>l.style.opacity=pr(t,0.2+i*0.05,0.6+i*0.05));
+      this.p.style.opacity=pr(t,0.3,0.8);
+      this.rain.forEach((l,i)=>l.style.opacity=0.7*pr(t,S(0).f(0.5)+i*0.01,S(0).f(0.5)+i*0.01+0.3));
+      const sw=pr(t,S(0).e-0.3,S(0).e+1.2);this.bands.forEach(b=>b(180,180-180*sw,0.9));
+      enter(this.l1,t,S(0).f(0.2),0.5); enter(this.l2,t,S(0).f(0.55),0.5);
+      this.anti(pr(t,S(1).s,S(1).f(0.35))); this.away(pr(t,S(1).f(0.35),S(1).f(0.7))); enter(this.l3,t,S(1).f(0.5),0.5);
+      enter(this.c1,t,S(2).s,0.5); enter(this.c2,t,S(2).f(0.5),0.5);
+      this.c1.classList.toggle('hl',t>=S(2).s&&t<S(2).f(0.5)); this.c2.classList.toggle('hl',t>=S(2).f(0.5));
+      cam(t,[[0,{x:640,y:360,s:1}],[S(1).s,{x:640,y:360,s:1}],[S(1).s+1,{x:700,y:380,s:1.06}],[S(2).s,{x:700,y:380,s:1.06}],[S(2).s+0.8,{x:640,y:360,s:1}]]);
+    }
+  },
+
+  a2:{
+    build(){
+      this.c={x:780,y:290};this.R=190;
+      this.h=at(el('div','abs title','一顆雨滴裡'),60,30);
+      this.drop=sv('circle',{cx:this.c.x,cy:this.c.y,r:this.R,'stroke-width':4});this.drop.style.fill='rgba(80,160,255,.13)';this.drop.style.stroke='#5b9be0';
+      const T=trace(this.c,this.R,0.86,1.333,1,700,520);this.pts=T.pts;
+      this.r=ray(this.pts,SUN,6);
+      const [p0,p1,p2,p3]=[this.pts[1],this.pts[2],this.pts[3],this.pts[4]];
+      // 法線（虛線）
+      const nl=(p,k)=>{const d={x:(p.x-this.c.x)/this.R,y:(p.y-this.c.y)/this.R},l=sv('line',{x1:p.x-d.x*70,y1:p.y-d.y*70,x2:p.x+d.x*70,y2:p.y+d.y*70,'stroke-width':2,'stroke-dasharray':'6 6'});l.style.stroke='var(--mute)';return l};
+      this.n1=nl(p0);this.n3=nl(p2);
+      this.t1=lab('① 折射：轉個彎',p0.x-360,p0.y+24,30);this.t2=lab('② 反射',p1.x+30,p1.y-20,30);this.t3=lab('③ 再折射',p2.x-250,p2.y+10,30);
+      this.d=lab('雨滴',this.c.x-40,this.c.y-20,34,'#3d7fc9');
+      this.sl=lab('陽光',90,this.pts[0].y+14,30,SUN);
+    },
+    draw(t){
+      enter(this.h,t,0,0.4); this.drop.style.opacity=pr(t,S(0).s,S(0).s+0.8); enter(this.d,t,S(0).f(0.4),0.5);
+      const r=this.r; r[0](pr(t,S(0).f(0.6),S(1).f(0.35))); enter(this.sl,t,S(0).f(0.6),0.5);
+      this.n1.style.opacity=pr(t,S(1).f(0.25),S(1).f(0.4))*0.8; enter(this.t1,t,S(1).f(0.35),0.4);
+      r[1](pr(t,S(1).f(0.4),S(1).e));
+      r[2](pr(t,S(2).s,S(2).f(0.7))); enter(this.t2,t,S(2).f(0.1),0.4);
+      this.n3.style.opacity=pr(t,S(3).s,S(3).s+0.3)*0.8; enter(this.t3,t,S(3).f(0.1),0.4);
+      r[3](pr(t,S(3).f(0.2),S(3).e+0.3));
+      const p0=this.pts[1],p1=this.pts[2],p2=this.pts[3];
+      cam(t,[[0,{x:640,y:360,s:1}],[S(1).s,{x:640,y:360,s:1}],[S(1).s+0.8,{x:p0.x-60,y:p0.y+80,s:1.35}],[S(1).e,{x:p0.x-60,y:p0.y+80,s:1.35}],
+             [S(2).s+0.6,{x:p1.x-80,y:p1.y+20,s:1.3}],[S(2).e,{x:p1.x-80,y:p1.y+20,s:1.3}],[S(3).s+0.6,{x:p2.x-120,y:p2.y-60,s:1.25}],[S(3).e,{x:p2.x-120,y:p2.y-60,s:1.25}],[S(3).e+0.6,{x:640,y:360,s:1}]]);
+    }
+  },
+
+  a3:{
+    build(){
+      this.c={x:900,y:230};this.R=150;
+      this.h=at(el('div','abs title','白光被拆開'),60,30);
+      this.drop=sv('circle',{cx:this.c.x,cy:this.c.y,r:this.R,'stroke-width':4});this.drop.style.fill='rgba(80,160,255,.13)';this.drop.style.stroke='#5b9be0';
+      this.white=ray(trace(this.c,this.R,0.86,1.333,1,700,0).pts.slice(0,2),SUN,7);
+      this.cols=SPEC.map(s=>{const n=N_RED+(s[2]-N_RED)*4;const T=trace(this.c,this.R,0.86,n,1,700,330);return {s,r:ray(T.pts.slice(1),s[1],5),end:T.pts[T.pts.length-1]}});
+      this.sp=at(el('div','abs'),70,150);this.sp.innerHTML=SPEC.map(s=>`<span style="display:inline-block;width:46px;height:46px;border-radius:50%;background:${s[1]};margin-right:8px"></span>`).join('');
+      this.spl=lab('白光 ＝ 紅橙黃綠藍靛紫',70,210,30);
+      this.lr=lab('<span style="color:#ff3b30">紅光</span>轉得少',0,0,30);this.lv=lab('<span style="color:#a64dff">紫光</span>轉得多',0,0,30);
+      const er=this.cols[0].end,ev=this.cols[6].end;at(this.lr,er.x-190,er.y-10);at(this.lv,ev.x-190,ev.y-60);
+      this.note=lab('（顏色分開的程度放大畫）',70,560,24);
+    },
+    draw(t){
+      enter(this.h,t,0,0.4); this.drop.style.opacity=pr(t,0,0.5);
+      enter(this.sp,t,S(0).f(0.3),0.5); enter(this.spl,t,S(0).f(0.5),0.5);
+      this.white[0](pr(t,S(0).s,S(0).f(0.6)));
+      this.cols.forEach((o,i)=>{const a=S(1).s+0.2,b=S(1).f(0.6);o.r[0](pr(t,a,a+0.8));o.r[1](pr(t,a+0.8,a+1.5));o.r[2](pr(t,a+1.5,b+i*0.05))});
+      enter(this.lr,t,S(1).f(0.55),0.4); enter(this.lv,t,S(1).f(0.8),0.4); enter(this.note,t,S(1).f(0.6),0.4);
+      cam(t,[[0,{x:640,y:360,s:1}],[S(1).s,{x:640,y:360,s:1}],[S(1).f(0.5),{x:700,y:400,s:1.15}],[S(2).s,{x:700,y:400,s:1.15}],[S(2).e,{x:640,y:360,s:1}]]);
+    }
+  },
+
+  a4:{
+    build(){
+      this.h=at(el('div','abs title','為什麼是一道拱？'),60,30);
+      // 側視圖
+      this.side=sv('g',{});
+      const eye={x:230,y:470},E=10*Math.PI/180;this.eye=eye;
+      const gl=sv('line',{x1:0,y1:520,x2:W,y2:520,'stroke-width':3},this.side);gl.style.stroke='var(--fg)';
+      this.pp=person(230,520,0.75);this.side.appendChild(this.pp);
+      this.sunr=[0,1,2].map(i=>seg({x:-40,y:240+i*70-0.9*230},{x:1260,y:240+i*70-0.9*230+Math.tan(E)*1300},'rgba(224,161,0,.55)',3,this.side));
+      const dirAt=a=>({x:Math.cos(a),y:Math.sin(a)}); // 畫面座標（y 向下）
+      const anti=dirAt(E); this.anti=seg(eye,{x:eye.x+anti.x*600,y:eye.y+anti.y*600},'rgba(31,41,55,.45)',3,this.side);this.anti.el.setAttribute('stroke-dasharray','10 10');
+      this.lines=[[42.4,SPEC[0][1]],[40.6,SPEC[6][1]]].map(([deg,col])=>{const a=E-deg*Math.PI/180,d=dirAt(a);
+        const drop={x:eye.x+d.x*680,y:eye.y+d.y*680};const c=sv('circle',{cx:drop.x,cy:drop.y,r:14},this.side);c.style.fill=col;
+        return {deg,c,l:seg(drop,eye,col,5,this.side),drop}});
+      this.lo=seg(eye,{x:eye.x+Math.cos(E+42*Math.PI/180)*140,y:eye.y+Math.sin(E+42*Math.PI/180)*140},'rgba(255,59,48,.6)',4,this.side);
+      const arc=sv('path',{d:arcPath(eye.x,eye.y,150,-10,32.4),fill:'none','stroke-width':3},this.side);arc.style.stroke='var(--acc)';this.arc=arc;
+      this.a42=lab('<b>42°</b>',eye.x+165,eye.y-90,40);
+      this.t1=lab('影子的方向（太陽的反方向）',560,560,26);
+      this.t2=lab('這個角度上的雨滴<br>把光送進眼睛',850,80,28);
+      // 正面圖
+      this.front=sv('g',{});this.fc={x:640,y:560};
+      this.fb=frontBands(this.fc.x,this.fc.y,330,400,false,11,this.front);
+      this.gr=sv('rect',{x:0,y:470,width:W,height:260},this.front);this.gr.style.fill='#e6e0d0';
+      const hz=sv('line',{x1:0,y1:470,x2:W,y2:470,'stroke-width':3},this.front);hz.style.stroke='var(--fg)';this.hz=hz;
+      this.ap=sv('circle',{cx:this.fc.x,cy:this.fc.y,r:8},this.front);this.ap.style.fill='var(--fg)';
+      this.apl=lab('影子方向',this.fc.x+16,this.fc.y-14,24);
+      this.ro=lab('<span style="color:#ff3b30">紅</span>在外圈',1050,390,30);this.vi=lab('<span style="color:#a64dff">紫</span>在內圈',760,330,30);
+      this.gl=lab('地面擋住下半部',520,500,30);
+    },
+    draw(t){
+      enter(this.h,t,0,0.4);
+      const sideV=1-pr(t,S(2).s-0.3,S(2).s+0.3); this.side.style.opacity=sideV; this.front.style.opacity=1-sideV;
+      this.pp.style.opacity=pr(t,0,0.5);
+      this.sunr.forEach((s,i)=>s(pr(t,0.2+i*0.15,1.2+i*0.15)));
+      this.anti(pr(t,S(0).s,S(0).f(0.3))); enter(this.t1,t,S(0).f(0.25),0.4); op(this.t1,+this.t1.style.opacity*sideV);
+      this.lines.forEach((o,i)=>{o.c.style.opacity=pr(t,S(0).f(0.4)+i*0.2,S(0).f(0.5)+i*0.2);o.l(pr(t,S(0).f(0.5)+i*0.2,S(0).f(0.8)+i*0.2))});
+      this.arc.style.opacity=pr(t,S(0).f(0.7),S(0).f(0.85)); enter(this.a42,t,S(0).f(0.75),0.4); op(this.a42,+this.a42.style.opacity*sideV);
+      enter(this.t2,t,S(1).s,0.5); op(this.t2,+this.t2.style.opacity*sideV);
+      this.lo(pr(t,S(1).f(0.5),S(1).f(0.8)));
+      // 正面：先畫整圈，再被地面擋住
+      const sw=pr(t,S(2).s,S(2).f(0.7));this.fb.forEach(b=>b(-90,-90+359.9*sw,1));
+      this.gr.style.opacity=pr(t,S(3).s,S(3).f(0.4));
+      enter(this.ro,t,S(2).f(0.4),0.4); enter(this.vi,t,S(2).f(0.7),0.4); op(this.ro,+this.ro.style.opacity*(1-sideV)); op(this.vi,+this.vi.style.opacity*(1-sideV));
+      enter(this.apl,t,S(2).s+0.3,0.4); op(this.apl,+this.apl.style.opacity*(1-sideV));
+      enter(this.gl,t,S(3).f(0.4),0.4);
+      cam(t,[[0,{x:640,y:360,s:1}],[S(0).f(0.6),{x:640,y:360,s:1}],[S(0).f(0.6)+0.8,{x:420,y:380,s:1.2}],[S(1).s,{x:420,y:380,s:1.2}],[S(1).s+0.8,{x:640,y:360,s:1}],
+             [S(2).s,{x:640,y:360,s:1}]]);
+    }
+  },
+
+  a5:{
+    build(){
+      this.h=at(el('div','abs title','第二道彩虹'),60,30);
+      this.fc={x:640,y:600};
+      this.p=frontBands(this.fc.x,this.fc.y,300,360,false,10);
+      this.s=frontBands(this.fc.x,this.fc.y,430,490,true,10);
+      const gr=sv('rect',{x:0,y:520,width:W,height:220});gr.style.fill='#e6e0d0';
+      const hz=sv('line',{x1:0,y1:520,x2:W,y2:520,'stroke-width':3});hz.style.stroke='var(--fg)';
+      // 小圖：反射兩次的光路
+      this.c={x:1110,y:250};this.R=90;
+      this.d=sv('circle',{cx:this.c.x,cy:this.c.y,r:this.R,'stroke-width':3});this.d.style.fill='rgba(80,160,255,.13)';this.d.style.stroke='#5b9be0';
+      this.r2=ray(trace(this.c,this.R,-0.95,1.333,2,120,150).pts,SUN,4);
+      this.dl=lab('反射兩次',1050,360,26);
+      this.l1=lab('副虹：約 51°，比較淡',80,110,30);
+      this.l2=lab('<span style="color:#ff3b30">紅</span>在內、<span style="color:#a64dff">紫</span>在外',80,160,30);
+      this.l3=lab('主虹：約 42°',80,450,26);
+    },
+    draw(t){
+      enter(this.h,t,0,0.4);
+      const sw=pr(t,0,1.2);this.p.forEach(b=>b(180,180-180*sw,1));enter(this.l3,t,0.6,0.4);
+      const s2=pr(t,S(0).f(0.3),S(0).e+0.6);this.s.forEach(b=>b(180,180-180*s2,0.45));
+      this.d.style.opacity=pr(t,S(1).s,S(1).s+0.4); this.r2.forEach((f,i)=>f(pr(t,S(1).f(0.1)+i*0.4,S(1).f(0.1)+i*0.4+0.45))); enter(this.dl,t,S(1).f(0.6),0.4);
+      enter(this.l1,t,S(1).f(0.5),0.4); enter(this.l2,t,S(2).s,0.4); this.l2.classList.toggle('hl',speaking(t,2));
+      cam(t,[[0,{x:640,y:360,s:1}],[S(1).s,{x:640,y:360,s:1}],[S(1).s+0.8,{x:900,y:300,s:1.3}],[S(1).e,{x:900,y:300,s:1.3}],[S(2).s+0.6,{x:640,y:360,s:1}]]);
+    }
+  },
+
+  f2:cardScene('一句話記住','陽光 ＋ 雨滴<br>折射 → 反射 → <b>折射</b>','太陽在背後，彩虹在反方向約 42°'),
+};
+
+const sc=SCENES[SCENE]||SCENES[Object.keys(SCENES)[0]]; sc.build();
+window.setT=t=>sc.draw(t);
+setT(0);
+</script></body></html>

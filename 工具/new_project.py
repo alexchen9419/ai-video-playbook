@@ -4,7 +4,7 @@
   python 工具/new_project.py <專案資料夾> [--name 影片名稱] [--anim-only] [--style 風格]
 
 --anim-only：純動畫路線（不用 Flow），只保留 anim 段落，講者鏡頭請改成動畫字卡（見 05_純動畫路線.md）。
---style：動畫的視覺風格（paper、chalk、neon、editorial、pop、blueprint，或之後自己加的），寫進 project.json 的 "style"；
+--style：動畫的視覺風格（paper、chalk、neon、editorial、pop、blueprint、dusk，或之後自己加的），寫進 project.json 的 "style"；
          沒給就先放 paper，導演階段要依主題和觀眾重新選（見 01_導演.md「視覺風格」）。
 已有 project.json 的資料夾不會覆蓋。
 """
