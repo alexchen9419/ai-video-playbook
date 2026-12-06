@@ -69,7 +69,7 @@ Start a project: `python <skill folder>/工具/new_project.py <project folder> -
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows; macOS/Linux: bash setup.sh
 .\.venv\Scripts\Activate.ps1
-python 工具/make_anim.py  範例/UVa10327/project.json   # ~3 min: render the 3 explainer animations
+python 工具/make_anim.py  範例/UVa10327/project.json   # ~20 s (renders in parallel on half the CPU cores; JOBS=N to change)
 python 工具/assemble.py   範例/UVa10327/project.json   # assemble + loudness + burned-in subtitles
 python 工具/qa.py         範例/UVa10327/project.json   # automatic acceptance checks
 python 工具/storyboard.py 範例/UVa10327/project.json   # storyboard PDF + Markdown

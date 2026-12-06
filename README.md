@@ -75,7 +75,7 @@ curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows；macOS/Linux 用 bash setup.sh
 .\.venv\Scripts\Activate.ps1
-python 工具/make_anim.py 範例/UVa10327/project.json    # 約 3 分鐘：輸出 3 段解說動畫
+python 工具/make_anim.py 範例/UVa10327/project.json    # 約 20 秒（用一半的 CPU 核心平行輸出）：3 段解說動畫
 python 工具/assemble.py  範例/UVa10327/project.json    # 組裝全片＋燒字幕
 python 工具/qa.py        範例/UVa10327/project.json    # 自動驗收
 python 工具/storyboard.py 範例/UVa10327/project.json   # 產生 分鏡表.pdf／分鏡表.md

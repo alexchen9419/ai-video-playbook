@@ -4,7 +4,7 @@ description: End-to-end AI video production (directing → generation → post-p
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
