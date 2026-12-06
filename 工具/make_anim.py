@@ -7,8 +7,9 @@
   3. 把旁白依 cues 混進去，輸出 <build_dir>/<id>.mp4 與 <id>.cues.json。
 
 速度：
-  - 平行輸出：預設用一半的 CPU 核心，每個核心開一個瀏覽器。段落會切成數塊（setT 是純函式，所以任何一格都能單獨畫），
-    各塊同時截圖，最後接起來。核心數用環境變數 JOBS=4 或 project.json 的 "jobs" 指定；JOBS=1 就是一段一段做。
+  - 平行輸出：段落切成數塊（setT 是純函式，所以任何一格都能單獨畫），同時開好幾個瀏覽器截圖，最後接起來。
+    同時幾個：環境變數 JOBS > project.json 的 "jobs" > 安裝時 bench.py 測出的值（~/.ai-video-playbook/machine.json）
+    > 執行緒數 ÷ 3（最多 8）。JOBS=1 就是一段一段做。每個瀏覽器加 ffmpeg 約吃 2～3 個執行緒，開太多反而變慢。
   - 截圖直接送進 ffmpeg 編碼，不存成圖檔。格式預設 JPEG（品質 92，比 PNG 快約三分之一）；
     要無損就在 project.json 設 "frame_format": "png"。
 
@@ -60,6 +61,14 @@ def render_chunk(url, w, h, fps, i0, i1, out, fmt):
     return out, i1 - i0
 
 
+def machine_jobs():
+    """安裝時 bench.py 測出的最佳值（~/.ai-video-playbook/machine.json）。"""
+    try:
+        return int(json.loads((pathlib.Path.home() / ".ai-video-playbook" / "machine.json").read_text(encoding="utf-8"))["jobs"])
+    except Exception:
+        return None
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__); sys.exit(1)
@@ -69,7 +78,7 @@ def main():
     BUILD = ROOT / cfg.get("build_dir", "build"); BUILD.mkdir(exist_ok=True)
     only = set(sys.argv[2:])
     PREVIEW = os.environ.get("PREVIEW")
-    JOBS = int(os.environ.get("JOBS") or cfg.get("jobs") or max(1, (os.cpu_count() or 2) // 2))
+    JOBS = int(os.environ.get("JOBS") or cfg.get("jobs") or machine_jobs() or min(8, max(1, (os.cpu_count() or 3) // 3)))
     FMT = cfg.get("frame_format", "jpeg")
     CH = cfg.get("browser_channel")
 

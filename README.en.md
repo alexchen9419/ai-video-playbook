@@ -17,7 +17,7 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 | `04_輸出與驗收.md` | 04 Output and acceptance: assembly, encoding, automatic QA, listening checklist, delivery |
 | `05_純動畫路線.md` | 05 Animation-only route (no Flow): TTS or self-recorded narration, title cards instead of on-camera presenter |
 | `06_科普影片.md` | 06 Science explainers ("why…" videos): a normal version that teaches the mechanism and an abstract version (few words, one visual metaphor); fact-checking and computed (not hand-placed) visuals |
-| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `build_anim.py` (template + `範本/lib/*.js` libraries + your scenes → anim.html), `make_anim.py`, `sfx.py` (synthesized sound effects mixed per segment), `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
+| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `build_anim.py` (template + `範本/lib/*.js` libraries + your scenes → anim.html), `make_anim.py` (parallel rendering), `bench.py` (measures the fastest parallel render count at install time), `sfx.py` (synthesized sound effects mixed per segment), `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
 | `範本/` | Templates: script (`腳本範本.md`), storyboard (`分鏡表範本.md`), `project_範本.json`, `anim_template.html` |
 | `範例/UVa10327/` | Full example with Flow presenter shots (assets included, rebuilds the finished video) |
 | `範例/純動畫_UVa10327/` | Same topic, animation-only (no Flow, TTS narration) |
@@ -29,7 +29,7 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 
 ## Install as an AI skill (works with any agent)
 
-This repo is itself an [Agent Skill](https://agentskills.io) — see the root [SKILL.md](SKILL.md). One command copies the files and builds the Python environment (packages + Chromium, about 3 minutes the first time; installs Python with winget if missing). Then ask your agent to "make an explainer video" and it follows this playbook.
+This repo is itself an [Agent Skill](https://agentskills.io) — see the root [SKILL.md](SKILL.md). One command copies the files and builds the Python environment (packages + Chromium, about 3 minutes the first time; installs Python with winget if missing), then measures this machine's fastest parallel render count (1-2 minutes; skip with `-NoBench`/`--no-bench`). Then ask your agent to "make an explainer video" and it follows this playbook.
 
 ```powershell
 irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
@@ -69,7 +69,7 @@ Start a project: `python <skill folder>/工具/new_project.py <project folder> -
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows; macOS/Linux: bash setup.sh
 .\.venv\Scripts\Activate.ps1
-python 工具/make_anim.py  範例/UVa10327/project.json   # ~20 s (renders in parallel on half the CPU cores; JOBS=N to change)
+python 工具/make_anim.py  範例/UVa10327/project.json   # ~20 s (renders in parallel; the count is measured at install time, JOBS=N to override)
 python 工具/assemble.py   範例/UVa10327/project.json   # assemble + loudness + burned-in subtitles
 python 工具/qa.py         範例/UVa10327/project.json   # automatic acceptance checks
 python 工具/storyboard.py 範例/UVa10327/project.json   # storyboard PDF + Markdown

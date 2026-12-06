@@ -20,7 +20,7 @@
 | 7 | [06_科普影片.md](06_科普影片.md) | **科普**：「為什麼…」的影片，正常版（講懂原理）與抽象版（少字、意象）；查證與用公式算畫面 |
 | 8 | [07_火柴人動畫.md](07_火柴人動畫.md) | **火柴人**：IK 踩地不滑步的走跑跳、跌倒、雙人互動、表情、程式合成音效 |
 | 範本 | [範本/](範本/) | 腳本範本、分鏡表範本、project.json 範本、動畫 HTML 範本 |
-| 工具 | [工具/](工具/) | `new_project.py`、`receive.py`、`style_preview.py`、`build_anim.py`、`make_anim.py`、`sfx.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
+| 工具 | [工具/](工具/) | `new_project.py`、`receive.py`、`style_preview.py`、`build_anim.py`、`make_anim.py`、`bench.py`、`sfx.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
 | 範例 | [範例/UVa10327/](範例/UVa10327/) | 完整專案（腳本、旁白、講師影片、動畫 HTML、project.json），可直接重建成品 |
 | 範例 | [範例/純動畫_UVa10327/](範例/純動畫_UVa10327/) | 同一題的純動畫版（不用 Flow，TTS 旁白） |
 | 範例 | [範例/火柴人_趕公車/](範例/火柴人_趕公車/) | 火柴人短劇《趕公車》9 鏡：走、跑、跳、跌倒、擊掌、上公車，附音效 |
@@ -28,7 +28,7 @@
 
 ## 安裝成 AI Skill（任何 AI 都能用）
 
-這個 repo 本身就是一個 [Agent Skill](https://agentskills.io)（根目錄的 [SKILL.md](SKILL.md)）。一行指令裝好：複製檔案、建 Python 環境（套件＋Chromium，第一次約 3 分鐘；沒有 Python 會先用 winget 裝），裝完跟 AI 說「幫我做一支講解影片」，它就會照這份手冊做。
+這個 repo 本身就是一個 [Agent Skill](https://agentskills.io)（根目錄的 [SKILL.md](SKILL.md)）。一行指令裝好：複製檔案、建 Python 環境（套件＋Chromium，第一次約 3 分鐘；沒有 Python 會先用 winget 裝），再測一次這台電腦的動畫輸出速度（約 1～2 分鐘，不想測加 `-NoBench`／`--no-bench`），裝完跟 AI 說「幫我做一支講解影片」，它就會照這份手冊做。
 
 ```powershell
 irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
@@ -75,7 +75,7 @@ curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows；macOS/Linux 用 bash setup.sh
 .\.venv\Scripts\Activate.ps1
-python 工具/make_anim.py 範例/UVa10327/project.json    # 約 20 秒（用一半的 CPU 核心平行輸出）：3 段解說動畫
+python 工具/make_anim.py 範例/UVa10327/project.json    # 約 20 秒（平行輸出，同時幾個由安裝時的測速決定）：3 段解說動畫
 python 工具/assemble.py  範例/UVa10327/project.json    # 組裝全片＋燒字幕
 python 工具/qa.py        範例/UVa10327/project.json    # 自動驗收
 python 工具/storyboard.py 範例/UVa10327/project.json   # 產生 分鏡表.pdf／分鏡表.md

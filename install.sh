@@ -3,7 +3,8 @@
 #
 # 從 GitHub 直接裝（預設裝到 Claude Code 與通用的 ~/.agents/skills）：
 #   curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash
-# 會順便在每個還沒有 .venv 的安裝位置建好 Python 環境（套件＋Chromium）；只想複製檔案加 --no-setup。
+# 會順便在每個還沒有 .venv 的安裝位置建好 Python 環境（套件＋Chromium），並測一次這台電腦的動畫輸出速度
+# （工具/bench.py，約 1～2 分鐘，存到 ~/.ai-video-playbook/machine.json）。只想複製檔案加 --no-setup；不想測速加 --no-bench。
 # 指定目標：
 #   curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.sh | bash -s -- --target claude,cursor
 # 在 clone 下來的 repo 裡：
@@ -13,12 +14,13 @@
 set -euo pipefail
 NAME=ai-video-playbook
 REPO=https://github.com/alexchen9419/ai-video-playbook.git
-TARGETS="claude,agents"; SETUP=1
+TARGETS="claude,agents"; SETUP=1; BENCH=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --target|-t) TARGETS="$2"; shift 2 ;;
     --setup) SETUP=1; shift ;;   # 舊參數，現在預設就會建環境
     --no-setup) SETUP=0; shift ;;
+    --no-bench) BENCH=0; shift ;;
     --repo) REPO="$2"; shift 2 ;;
     -h|--help) sed -n 2,11p "$0"; exit 0 ;;
     *) echo "未知參數：$1"; exit 1 ;;
@@ -73,6 +75,12 @@ if [ ${#INSTALLED[@]} -gt 0 ] && [ "$SETUP" = 1 ]; then
     echo; echo "在 $d 建 Python 環境（第一次要幾分鐘）…"
     (cd "$d" && bash setup.sh)
   done
+  # 測這台電腦同時輸出幾段最快（已測過就略過；重測：python 工具/bench.py --force）
+  if [ "$BENCH" = 1 ] && [ ! -f "$HOME/.ai-video-playbook/machine.json" ]; then
+    d="${INSTALLED[0]}"; py="$d/.venv/bin/python"; [ -x "$py" ] || py="$d/.venv/Scripts/python.exe"
+    echo; echo "測試動畫輸出速度（約 1～2 分鐘）…"
+    "$py" "$d/工具/bench.py" || echo "測速沒有完成，之後可執行：$py $d/工具/bench.py"
+  fi
 elif [ ${#INSTALLED[@]} -gt 0 ]; then
   echo "略過建環境（--no-setup）；之後到安裝資料夾執行 bash setup.sh。"
 fi

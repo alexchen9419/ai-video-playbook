@@ -4,7 +4,9 @@
 # From GitHub (default targets: Claude Code + the shared ~/.agents/skills):
 #   irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1 | iex
 # It also builds the Python environment (.venv, packages, Chromium) in every target that has none,
-# installing Python with winget first if it is missing. Use -NoSetup to only copy files.
+# installing Python with winget first if it is missing, then measures how many animation renders this
+# machine runs fastest in parallel (tools bench.py, 1-2 minutes, saved to ~/.ai-video-playbook/machine.json).
+# Use -NoSetup to only copy files, -NoBench to skip the speed test.
 # Choose targets:
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main/install.ps1))) -Target claude,cursor
 # From a cloned repo:
@@ -14,6 +16,7 @@
 param(
   [string[]]$Target = @("claude", "agents"),
   [switch]$NoSetup,
+  [switch]$NoBench,
   [switch]$Setup,   # kept for old commands; setup is now the default
   [string]$Repo = "https://github.com/alexchen9419/ai-video-playbook.git"
 )
@@ -82,6 +85,15 @@ param(
     Push-Location $d
     try { & powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1 } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { throw "setup.ps1 failed in $d" }
+  }
+  # Measure the fastest parallel render count once per machine (re-run later with bench.py --force)
+  $Mf = Join-Path $HOME ".ai-video-playbook\machine.json"
+  if (-not $NoBench -and -not (Test-Path $Mf)) {
+    $ToolDir = [string][char]0x5DE5 + [char]0x5177   # the tools folder name
+    $py = Join-Path $Installed[0] ".venv\Scripts\python.exe"; $bench = Join-Path (Join-Path $Installed[0] $ToolDir) "bench.py"
+    Write-Host ""; Write-Host "Measuring animation render speed (1-2 minutes)..."
+    & $py $bench
+    if ($LASTEXITCODE -ne 0) { Write-Host "Speed test did not finish; run it later: $py $bench"; $global:LASTEXITCODE = 0 }
   }
   Write-Host ""
   Write-Host "Done. Restart your AI tool, then ask it to make a video (e.g. 'make an explainer video')."

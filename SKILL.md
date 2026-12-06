@@ -4,7 +4,7 @@ description: End-to-end AI video production (directing → generation → post-p
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.5.1"
+  version: "1.5.2"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -16,7 +16,7 @@ metadata:
 
 ## 0. 第一次使用：環境
 
-用 `install.ps1`／`install.sh` 安裝時已自動建好環境。`$SKILL/.venv` 不存在（例如手動複製或用 `-NoSetup` 安裝）才需要執行：
+用 `install.ps1`／`install.sh` 安裝時已自動建好環境，並用 `工具/bench.py` 測過這台電腦同時輸出幾段動畫最快（存在 `~/.ai-video-playbook/machine.json`，`make_anim.py` 自動使用；沒測過或換了設定時執行 `PY $SKILL/工具/bench.py --force`）。`$SKILL/.venv` 不存在（例如手動複製或用 `-NoSetup` 安裝）才需要執行：
 
 ```powershell
 cd $SKILL ; powershell -ExecutionPolicy Bypass -File setup.ps1     # Windows
