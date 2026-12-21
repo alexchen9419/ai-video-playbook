@@ -4,7 +4,7 @@ description: End-to-end AI video production (directing → generation → post-p
 license: MIT
 compatibility: Python 3.10+, Playwright Chromium, internet for edge-tts; optional Node.js (Archify) and a Google Flow account. Windows, macOS, Linux.
 metadata:
-  version: "1.5.2"
+  version: "1.6.0"
   repository: https://github.com/alexchen9419/ai-video-playbook
 ---
 
@@ -38,7 +38,16 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱"         
 PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-only # 純動畫（不用 Flow）
 ```
 
-產生 `腳本.md`、`project.json`、`動畫/anim.html`、`影片/`、`語音/`、`舊版/`。
+產生 `腳本.md`、`project.json`、`影片/`、`語音/`、`舊版/`，以及 `動畫/anim.html`（`--anim-only` 改成 `動畫/scenes.js`＋五段骨架，直接 `make.py` 就能跑出一支範例片）。這些檔案已存在，**要整份改寫時先 Read 一次再 Write**（Write 工具要求先讀過，否則會失敗重寫）。
+
+### 解題片快速路線（省 token，照這個做就好）
+
+解題、程式講解、短的純動畫片只需要讀 **[05 章](05_純動畫路線.md)＋[範本/API.md](範本/API.md)**，不用讀 01～04、範本 `anim_template.html`、函式庫原始碼或範例專案（風格清單也在 API.md）：
+1. `new_project.py <資料夾> --anim-only --style <風格>` → 解題並實際跑過程式碼（含範例輸入）。
+2. 一次寫好 `project.json`（每段 `lines`）與 `動畫/scenes.js`（照 `scenes_範本.js` 的骨架改，工具全在 API.md）。
+3. `PY $SKILL/工具/make.py project.json`：一條指令跑完檢查 → 旁白 → 動畫 → 組裝 → 驗收，每階段一行摘要；失敗會停下並告訴你用 `--from <階段>` 接著跑。只改 scenes.js 時 `--from build`，只改字幕文字 `--from assemble`。
+4. 交付前用 `PREVIEW=…` 或 `成品/qa/contact_sheet.jpg` 看一次畫面。
+不要逐個工具分開跑、不要每一步都更新待辦清單；長字幕 `assemble.py` 會自動斷行。
 
 **先問使用者再動手**（一次問完）：用途與觀眾、片長、要不要用 Google Flow（要花點數）還是純動畫、旁白來源（自己錄／TTS／Flow 語音）、必須出現的內容。
 
@@ -54,6 +63,7 @@ PY $SKILL/工具/new_project.py <專案資料夾> --name "影片名稱" --anim-o
 | 生成（選用） | Google Flow：先生關鍵影格、確認後才轉影片；每鏡 ≤ 8 秒、一鏡一人說話；**每支影片都要使用者核准** | [02_生成_Flow.md](02_生成_Flow.md) |
 | 旁白 | `PY $SKILL/工具/tts.py project.json`（edge-tts，台灣華語），或使用者錄音放到 `lines[].wav`；唸錯的字用 `say` 欄位修正 | [05_純動畫路線.md](05_純動畫路線.md) |
 | 動畫 | 用函式庫時寫 `動畫/scenes.js`＋`project.json` 的 `anim_libs`（`stickman`、`code`、`optics`），`PY $SKILL/工具/build_anim.py project.json` 組成 `anim.html`；音效 `PY $SKILL/工具/sfx.py project.json`（07 章）。不用函式庫時直接改 `動畫/anim.html`（每段一個 scene；字卡、條列、大特寫輪流，用 `cam()` 推近，見 05「畫面變化」）；`PREVIEW=1,5 PY $SKILL/工具/make_anim.py project.json <id>` 看構圖，再跑全部 | [03_後製.md](03_後製.md) |
+| 一鍵（純動畫） | `PY $SKILL/工具/make.py project.json [段落id] [--from 階段]`：依序執行下面的 tts、build、anim、sfx、assemble、qa，只印摘要 | 上面「快速路線」 |
 | 組裝 | `PY $SKILL/工具/assemble.py project.json` → `成品/<名稱>_字幕.mp4`、`_無字幕.mp4`、`.srt` | [04_輸出與驗收.md](04_輸出與驗收.md) |
 | 驗收 | `PY $SKILL/工具/qa.py project.json`：片長、響度、超過 2 秒靜音、黑畫面、字幕；輸出縮圖總覽 | [04_輸出與驗收.md](04_輸出與驗收.md) |
 

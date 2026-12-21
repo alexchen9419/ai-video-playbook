@@ -14,7 +14,12 @@ ap.add_argument("out", nargs="?", default="風格樣張.png")
 ap.add_argument("--html", default=str(SKILL / "範本" / "anim_template.html"))
 ap.add_argument("--styles", default=None, help="逗號分隔；預設為 HTML 裡 STYLES 的全部")
 ap.add_argument("--scenes", default="card,list,focus")
+ap.add_argument("--list", action="store_true", help="只列出風格名稱，不出樣張（說明見 範本/API.md）")
 a = ap.parse_args()
+if a.list:
+    import re
+    for k, n in re.findall(r"^\s*(\w+):\s*\{name:'([^']+)'", pathlib.Path(a.html).read_text(encoding="utf-8"), re.M): print(k, n)
+    sys.exit(0)
 html = pathlib.Path(a.html).resolve(); out = pathlib.Path(a.out).resolve()
 CUES = [[0.6, 3.0], [3.4, 6.4], [6.8, 9.0]]
 SHOTS = {"card": 4.8, "list": 7.6, "focus": 6.0}  # 每個場景截哪一秒（其他場景取 7 秒）

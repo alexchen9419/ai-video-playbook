@@ -20,7 +20,7 @@
 | 7 | [06_科普影片.md](06_科普影片.md) | **科普**：「為什麼…」的影片，正常版（講懂原理）與抽象版（少字、意象）；查證與用公式算畫面 |
 | 8 | [07_火柴人動畫.md](07_火柴人動畫.md) | **火柴人**：IK 踩地不滑步的走跑跳、跌倒、雙人互動、表情、程式合成音效 |
 | 範本 | [範本/](範本/) | 腳本範本、分鏡表範本、project.json 範本、動畫 HTML 範本 |
-| 工具 | [工具/](工具/) | `new_project.py`、`receive.py`、`style_preview.py`、`build_anim.py`、`make_anim.py`、`bench.py`、`sfx.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
+| 工具 | [工具/](工具/) | `new_project.py`、`make.py`（純動畫一鍵：旁白→動畫→組裝→驗收）、`receive.py`、`style_preview.py`、`build_anim.py`、`make_anim.py`、`bench.py`、`sfx.py`、`assemble.py`、`qa.py`、`tts.py`、`storyboard.py`（與模型無關的 Python 腳本）；`工具/合成/` 手機畫面合成 |
 | 範例 | [範例/UVa10327/](範例/UVa10327/) | 完整專案（腳本、旁白、講師影片、動畫 HTML、project.json），可直接重建成品 |
 | 範例 | [範例/純動畫_UVa10327/](範例/純動畫_UVa10327/) | 同一題的純動畫版（不用 Flow，TTS 旁白） |
 | 範例 | [範例/火柴人_趕公車/](範例/火柴人_趕公車/) | 火柴人短劇《趕公車》9 鏡：走、跑、跳、跌倒、擊掌、上公車，附音效 |
@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/alexchen9419/ai-video-playbook/main
 也可以用 [skills CLI](https://github.com/vercel-labs/skills)：`npx skills add alexchen9419/ai-video-playbook`。
 不支援 skill 的 AI（網頁版 ChatGPT、Gemini 等）：把 [SKILL.md](SKILL.md) 全文貼進對話，並讓它能執行 `工具/` 的腳本。
 
-開新專案：`python <skill 資料夾>/工具/new_project.py <專案資料夾> --name 影片名稱 [--anim-only]`。
+開新專案：`python <skill 資料夾>/工具/new_project.py <專案資料夾> --name 影片名稱 [--anim-only]`。純動畫專案寫好 `project.json` 與 `動畫/scenes.js`（工具速查 [範本/API.md](範本/API.md)）後，`python 工具/make.py project.json` 一條指令做到驗收。
 
 ## 快速開始（clone 之後）
 

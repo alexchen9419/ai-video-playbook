@@ -17,7 +17,7 @@ Every decision is written down as a rule, template, numeric threshold or checkli
 | `04_輸出與驗收.md` | 04 Output and acceptance: assembly, encoding, automatic QA, listening checklist, delivery |
 | `05_純動畫路線.md` | 05 Animation-only route (no Flow): TTS or self-recorded narration, title cards instead of on-camera presenter |
 | `06_科普影片.md` | 06 Science explainers ("why…" videos): a normal version that teaches the mechanism and an abstract version (few words, one visual metaphor); fact-checking and computed (not hand-placed) visuals |
-| `工具/` | Tools: `new_project.py`, `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `build_anim.py` (template + `範本/lib/*.js` libraries + your scenes → anim.html), `make_anim.py` (parallel rendering), `bench.py` (measures the fastest parallel render count at install time), `sfx.py` (synthesized sound effects mixed per segment), `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
+| `工具/` | Tools: `new_project.py`, `make.py` (one command for animation-only videos: narration → animation → assembly → QA), `receive.py` (save Flow blobs from the page without a download dialog), `style_preview.py` (contact sheet of every animation style), `build_anim.py` (template + `範本/lib/*.js` libraries + your scenes → anim.html), `make_anim.py` (parallel rendering), `bench.py` (measures the fastest parallel render count at install time), `sfx.py` (synthesized sound effects mixed per segment), `assemble.py`, `qa.py`, `tts.py`, `storyboard.py`; `工具/合成/` screen compositing |
 | `範本/` | Templates: script (`腳本範本.md`), storyboard (`分鏡表範本.md`), `project_範本.json`, `anim_template.html` |
 | `範例/UVa10327/` | Full example with Flow presenter shots (assets included, rebuilds the finished video) |
 | `範例/純動畫_UVa10327/` | Same topic, animation-only (no Flow, TTS narration) |
@@ -62,7 +62,7 @@ Add `-Check` (`--check` in bash) to only list versions, or run `update.ps1` / `u
 With the [skills CLI](https://github.com/vercel-labs/skills): `npx skills add alexchen9419/ai-video-playbook`.
 Agents without skill support (ChatGPT web, Gemini web…): paste [SKILL.md](SKILL.md) into the chat and let it run the scripts in `工具/`.
 
-Start a project: `python <skill folder>/工具/new_project.py <project folder> --name "Title" [--anim-only]`.
+Start a project: `python <skill folder>/工具/new_project.py <project folder> --name "Title" [--anim-only]`. For an animation-only project, write `project.json` and `動畫/scenes.js` (helper reference: [範本/API.md](範本/API.md)), then `python 工具/make.py project.json` runs everything through QA.
 
 ## Quick start
 

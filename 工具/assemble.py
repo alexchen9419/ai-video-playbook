@@ -52,7 +52,13 @@ def speech_span(p):
 
 def chunks(text, t0, t1, maxc):
     """在標點處把一句切成每行 ≤ maxc 字，依字數比例分配時間。"""
-    parts = [p for p in re.split(r"(?<=[，。！？：；])", text) if p.strip()]
+    parts = []
+    for p in re.split(r"(?<=[，。！？：；])", text):
+        while len(p) > maxc:  # 沒有標點的長句：在 maxc 內最後一個空白或頓號處切，沒有就硬切
+            k = max(p.rfind(" ", 0, maxc), p.rfind("、", 0, maxc))
+            k = k + 1 if k >= maxc // 2 else maxc
+            parts.append(p[:k]); p = p[k:].lstrip()
+        if p.strip(): parts.append(p)
     lines, cur = [], ""
     for p in parts:
         if cur and len(cur) + len(p) > maxc: lines.append(cur); cur = p
